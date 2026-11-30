@@ -15,10 +15,10 @@ const ROOT = __dirname;
 const PORT = +process.env.PORT || 8080;
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"
+  ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"
 };
 // Only these files are ever served; server code and the database never are.
-const APP_FILES = new Set(["/index.html", "/vendor/pdf.min.js", "/vendor/pdf.worker.min.js", "/vendor/rsmeans-catalog.js"]);
+const APP_FILES = new Set(["/index.html", "/vendor/pdf.min.js", "/vendor/pdf.worker.min.js", "/vendor/rsmeans-catalog.js", "/vendor/space-grotesk.woff2"]);
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
