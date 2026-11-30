@@ -79,6 +79,8 @@
       font: inherit; font-size: 12px; color: #c9d2de; cursor: pointer; white-space: nowrap;
       background: #ffffff10; border: 1px solid #ffffff22; border-radius: 7px; padding: 6px 11px;
     }
+    .save-state { font-size: 12px; color: #ffffff99; margin-right: 4px; white-space: nowrap; }
+    .save-state.err { color: #fca5a5; }
     .theme-btn:hover { background: #ffffff1c; color: #fff; }
     .top-actions { display: flex; align-items: center; gap: 8px; }
     .user-name { font-size: 13px; color: #c9d2de; margin-right: 6px; }
@@ -500,6 +502,8 @@
         <div class="brand-name">Cost Seg Professional<small>COST SEGREGATION STUDIES</small></div>
       </div>
       <div class="top-actions">
+        <span class="save-state" id="saveState"></span>
+        <button class="theme-btn" id="newStudy" title="Clear everything and start a new study">New study</button>
         <span class="user-name hidden" id="userName"></span>
         <button class="theme-btn" id="themeBtn"></button>
         <button class="theme-btn hidden" id="signOut">Sign out</button>
@@ -589,8 +593,8 @@
         <div class="field"><label for="parcelNumber">Parcel number</label><input id="parcelNumber"></div>
         <div class="field"><label for="purchasePrice">Purchase price</label><input id="purchasePrice"></div>
         <div class="field"><label for="landValue">Land value</label><input id="landValue"></div>
-        <div class="field"><label for="acquisitionDate">Acquisition date</label><input id="acquisitionDate"></div>
-        <div class="field"><label for="inServiceDate">In-service date</label><input id="inServiceDate"></div>
+        <div class="field"><label for="acquisitionDate">Acquisition date</label><input id="acquisitionDate" class="date" inputmode="numeric" placeholder="MM/DD/YYYY"></div>
+        <div class="field"><label for="inServiceDate">In-service date</label><input id="inServiceDate" class="date" inputmode="numeric" placeholder="MM/DD/YYYY"></div>
         <div class="field"><label for="priorDepr">Prior depreciation taken</label><input id="priorDepr"></div>
         <div class="field wide"><label for="workpaperNotes">Notes</label><textarea id="workpaperNotes"></textarea></div>
       </div>
@@ -601,7 +605,7 @@
       <div class="grid">
         <div class="field"><label for="siteVisitType">Site visit type</label><input id="siteVisitType"></div>
         <div class="field"><label for="inspector">Inspector</label><input id="inspector"></div>
-        <div class="field"><label for="visitDate">Visit date</label><input id="visitDate" type="date"></div>
+        <div class="field"><label for="visitDate">Visit date</label><input id="visitDate" class="date" inputmode="numeric" placeholder="MM/DD/YYYY"></div>
       </div>
     </div>
   </template>
@@ -917,6 +921,32 @@
       const withCommas = (int || "0").replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
       return (neg ? "-" : "") + withCommas + (dec !== undefined ? "." + dec : "");
     }
+    const isoToUS = v => { const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[2]}/${m[3]}/${m[1]}` : (v || ""); };
+    function dateMask(v) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return isoToUS(v);
+      if (!/^[\d\/]*$/.test(v)) return v;          // leave typed-out dates like "March 15, 2025" alone
+      // Slashes are added for you, and typing your own still works (4/1/25 -> 04/01/25)
+      const seg = ["", "", ""]; let i = 0;
+      for (const ch of v) {
+        if (ch === "/") { if (i < 2 && seg[i]) { seg[i] = seg[i].padStart(2, "0"); i++; } continue; }
+        if (i < 2 && seg[i].length === 2) i++;
+        if (seg[i].length < (i < 2 ? 2 : 4)) seg[i] += ch;
+      }
+      return seg[0] + (i >= 1 ? "/" + seg[1] : "") + (i >= 2 ? "/" + seg[2] : "");
+    }
+    document.addEventListener("input", e => {
+      const el = e.target;
+      if (!el.classList || !el.classList.contains("date")) return;
+      const atEnd = (el.selectionStart ?? el.value.length) >= el.value.length;
+      const pos = el.selectionStart ?? el.value.length, before = el.value.slice(0, pos).replace(/\D/g, "").length;
+      const next = dateMask(el.value);
+      if (next === el.value) return;
+      el.value = next;
+      if (atEnd) { el.setSelectionRange(next.length, next.length); return; }
+      let i = 0, seen = 0;
+      while (i < next.length && seen < before) { if (/\d/.test(next[i])) seen++; i++; }
+      el.setSelectionRange(i, i);
+    }, true);
     document.addEventListener("input", e => {
       const el = e.target;
       if (!el.classList || !el.classList.contains("money")) return;
@@ -1063,7 +1093,7 @@
         try {
           const data = new Uint8Array(await file.arrayBuffer());
           const pdf = await pdfjsLib.getDocument({ data }).promise;
-          const doc = { id: nextId++, name: file.name, pdf, numPages: pdf.numPages, lastSupport: "" };
+          const doc = { id: nextId++, name: file.name, file, pdf, numPages: pdf.numPages, lastSupport: "" };
           docs.push(doc);
           currentDoc = doc;
         } catch (err) {
@@ -1404,6 +1434,10 @@
     }
 
     // ---------- Bases ----------
+    PURCHASE_BOXES_INIT: {
+      ["purchasePrice", "landValue", "acquisitionDate", "inServiceDate", "priorDepr"].forEach(id =>
+        document.getElementById(id).addEventListener("input", () => syncBases()));
+    }
     const KINDS = ["Acquisition (building + land)", "New Construction", "Improvement", "Step Up"];
     // basis: { id, link: "purchase" | "imp:N" | null, name, kind, amount, landMode, land, landSource,
     //          subtractLand, acqDate, pisDate, fedDepr, bonusOverride, manual: Set of fields typed by hand }
@@ -1425,9 +1459,17 @@
     };
 
     // Pull values from Workpapers into the linked bases (never over something typed by hand)
+    // The purchase basis reads the "From workpapers" boxes (filled by highlights or typed)
+    const PURCHASE_BOXES = ["purchasePrice", "landValue", "acquisitionDate", "inServiceDate", "priorDepr"];
+    const boxVal = id => $(id).value.trim();
+    function landFromBox(v) {
+      const n = num(v);
+      if (n === null) return null;
+      return { value: String(n), mode: /%/.test(v) ? "%" : "$" };
+    }
     function syncBases() {
       const links = [];
-      if (findings.some(f => ["price", "land", "acq", "inService", "priorDepr"].includes(f.key) && (f.relatesTo || "purchase") === "purchase")) links.push("purchase");
+      if (PURCHASE_BOXES.some(id => boxVal(id))) links.push("purchase");
       improvementNums().forEach(n => links.push("imp:" + n));
 
       for (const link of links) {
@@ -1437,27 +1479,28 @@
           if (link === "purchase") bases.unshift(b); else bases.push(b);
         }
         const isP = link === "purchase";
-        const auto = {
-          amount: latest(isP ? "price" : "impCost", isP ? undefined : link),
-          acqDate: latest("acq", link),
-          pisDate: latest("inService", link),
-          fedDepr: latest("priorDepr", link)
-        };
         const set = (field, v) => { if (!b.manual.has(field)) b[field] = v; };
-        set("amount", auto.amount ? String(num(auto.amount.value) ?? auto.amount.value) : "");
-        set("acqDate", auto.acqDate ? toISODate(auto.acqDate.value) : "");
-        set("pisDate", auto.pisDate ? toISODate(auto.pisDate.value) : "");
-        set("fedDepr", auto.fedDepr ? String(num(auto.fedDepr.value) ?? auto.fedDepr.value) : "");
-        b._auto = { amount: !!auto.amount, acqDate: !!auto.acqDate, pisDate: !!auto.pisDate, fedDepr: !!auto.fedDepr };
         if (isP) {
-          const land = latest("land");
-          if (!b.manual.has("land")) {
-            b.land = land ? String(num(land.value) ?? land.value) : "";
-            b.landMode = land ? land.landMode : "$";
-          }
-          set("landSource", land ? sourceOf(land) : "");
-          set("subtractLand", land ? land.subtractLand : true);
-          b._auto.land = b._auto.landSource = !!land;
+          // Purchase: straight from the boxes above
+          const amt = num(boxVal("purchasePrice")), fd = num(boxVal("priorDepr"));
+          set("amount", amt === null ? "" : String(amt));
+          set("acqDate", toISODate(boxVal("acquisitionDate")));
+          set("pisDate", toISODate(boxVal("inServiceDate")));
+          set("fedDepr", fd === null ? "" : String(fd));
+          const land = landFromBox(boxVal("landValue")), landF = latest("land");
+          if (!b.manual.has("land")) { b.land = land ? land.value : ""; b.landMode = land ? land.mode : "$"; }
+          set("landSource", landF ? sourceOf(landF) : land ? "From the land value box" : "");
+          set("subtractLand", landF ? landF.subtractLand : true);
+          b._auto = { amount: amt !== null, acqDate: !!boxVal("acquisitionDate"), pisDate: !!boxVal("inServiceDate"),
+                      fedDepr: fd !== null, land: !!land, landSource: !!land };
+        } else {
+          // Improvements: from their highlights
+          const auto = { amount: latest("impCost", link), acqDate: latest("acq", link), pisDate: latest("inService", link), fedDepr: latest("priorDepr", link) };
+          set("amount", auto.amount ? String(num(auto.amount.value) ?? auto.amount.value) : "");
+          set("acqDate", auto.acqDate ? toISODate(auto.acqDate.value) : "");
+          set("pisDate", auto.pisDate ? toISODate(auto.pisDate.value) : "");
+          set("fedDepr", auto.fedDepr ? String(num(auto.fedDepr.value) ?? auto.fedDepr.value) : "");
+          b._auto = { amount: !!auto.amount, acqDate: !!auto.acqDate, pisDate: !!auto.pisDate, fedDepr: !!auto.fedDepr };
         }
       }
       // Drop linked bases whose findings are all gone, unless something was typed by hand
@@ -1538,8 +1581,8 @@
             <div class="field"><label>Amount</label><input data-f="amount" class="money ${wp("amount")}" value="${esc(commafy(b.amount))}" inputmode="decimal" placeholder="$"></div>
             <div class="field"><label>Fed depreciation taken</label><input data-f="fedDepr" class="money ${wp("fedDepr")}" value="${esc(commafy(b.fedDepr))}" inputmode="decimal" placeholder="$"></div>
 
-            <div class="field"><label>Acquisition date</label><input type="date" data-f="acqDate" class="${wp("acqDate")}" value="${esc(b.acqDate)}"></div>
-            <div class="field"><label>In-service date</label><input type="date" data-f="pisDate" class="${wp("pisDate")}" value="${esc(b.pisDate)}"></div>
+            <div class="field"><label>Acquisition date</label><input data-f="acqDate" class="date ${wp("acqDate")}" inputmode="numeric" placeholder="MM/DD/YYYY" value="${esc(isoToUS(b.acqDate))}"></div>
+            <div class="field"><label>In-service date</label><input data-f="pisDate" class="date ${wp("pisDate")}" inputmode="numeric" placeholder="MM/DD/YYYY" value="${esc(isoToUS(b.pisDate))}"></div>
 
             <div class="field ${isAcq ? "" : "hidden"}"><label>Land value</label>
               <div class="with-seg"><input data-f="land" class="${b.landMode === "$" ? "money" : ""} ${wp("land")}" value="${esc(b.landMode === "$" ? commafy(b.land) : b.land)}" inputmode="decimal">
@@ -1569,7 +1612,7 @@
           const f = el.dataset.f;
           const ev = el.type === "checkbox" || el.tagName === "SELECT" || el.type === "date" ? "change" : "change";
           el.addEventListener(ev, () => {
-            b[f] = el.type === "checkbox" ? el.checked : el.value;
+            b[f] = el.type === "checkbox" ? el.checked : el.classList.contains("date") ? toISODate(el.value) : el.value;
             if (!["name", "kind", "bonusOverride"].includes(f)) b.manual.add(f);
             if (f === "kind" && b.kind !== KINDS[0]) b.subtractLand = false;
             if (f === "kind" && b.kind === KINDS[0] && !b.manual.has("subtractLand")) b.subtractLand = true;
@@ -1852,7 +1895,7 @@
       for (const f of pdfs) {
         try {
           const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
-          const d = { id: nextId++, name: f.name, pdf, numPages: pdf.numPages, page: 1, upf: {} };
+          const d = { id: nextId++, name: f.name, file: f, pdf, numPages: pdf.numPages, page: 1, upf: {} };
           exDocs.push(d); exDoc = d;
         } catch (e) { console.error(e); toast(`Couldn't open ${f.name}.`); }
       }
@@ -2394,7 +2437,7 @@
       imgs.forEach(f => {
         const url = URL.createObjectURL(f), img = new Image();
         img.onload = () => {
-          const ph = { id: nextId++, name: f.name, url, w: img.naturalWidth, h: img.naturalHeight };
+          const ph = { id: nextId++, name: f.name, file: f, url, w: img.naturalWidth, h: img.naturalHeight };
           elPhotos.push(ph); elPhoto = ph;
           if (--pending === 0) { elZoom = 1; elRenderPhotos(); elRenderPhoto(); }
         };
@@ -2863,6 +2906,140 @@
     renderBases();
     updateChrome();
     show(0);
+
+    // ---------- Autosave (in this browser) ----------
+    // Every change is saved a moment later: boxes, highlights, bases, takeoffs, exterior, electrical, dep adj,
+    // plus the PDFs and photos themselves. Reopening the page picks up where you left off.
+    const SAVE_FIELDS = ["studyNumber", "taxpayerEntity", "letterAddressee", "address", "propertyType", "customPropertyType",
+      "shortTermRental", "assetClass", "customAssetClass", "buildingLife", "totalSqft", "lotSize", "stories", "yearBuilt",
+      "propertyDescription", "improvementDetails", "parcelNumber", "purchasePrice", "landValue", "acquisitionDate",
+      "inServiceDate", "priorDepr", "workpaperNotes", "siteVisitType", "inspector", "visitDate", "elAmpCustom", "daReconcile"];
+    let dbP = null, restoring = true, saveTimer = null, saveOk = true;
+    const openDb = () => dbP ||= new Promise((res, rej) => {
+      const r = indexedDB.open("csp-study", 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore("kv"); r.result.createObjectStore("files"); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    function idb(store, mode, fn) {
+      return openDb().then(d => new Promise((res, rej) => {
+        const t = d.transaction(store, mode), req = fn(t.objectStore(store));
+        t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+      }));
+    }
+    function setSaveState(text, err) { const el = $("saveState"); el.textContent = text; el.classList.toggle("err", !!err); }
+
+    function snapshot() {
+      const fields = {};
+      SAVE_FIELDS.forEach(id => { const el = $(id); if (el) fields[id] = el.type === "checkbox" ? el.checked : el.value; });
+      return JSON.parse(JSON.stringify({
+        v: 1, fields, findings, lastAuto, nextId, capChoice, rsModel, elAmps, elLife, exItems, exMeas, elPins,
+        bases: bases.map(({ _auto, manual, ...b }) => ({ ...b, manual: [...manual] })),
+        takeoffs: takeoffs.filter(t => t.source !== "exterior"),
+        docs: docs.map(d => ({ id: d.id, name: d.name, numPages: d.numPages, lastSupport: d.lastSupport })),
+        exDocs: exDocs.map(d => ({ id: d.id, name: d.name, numPages: d.numPages, page: d.page, upf: d.upf })),
+        elPhotos: elPhotos.map(p => ({ id: p.id, name: p.name, w: p.w, h: p.h })),
+        currentDoc: currentDoc?.id, exDoc: exDoc?.id, elPhoto: elPhoto?.id
+      }));
+    }
+    async function saveNow() {
+      clearTimeout(saveTimer); saveTimer = null;
+      try {
+        const withFiles = [...docs, ...exDocs, ...elPhotos];
+        for (const x of withFiles) if (x.file && !x.stored) { await idb("files", "readwrite", st => st.put(x.file, "f" + x.id)); x.stored = true; }
+        await idb("kv", "readwrite", st => st.put(snapshot(), "study"));
+        // drop files that were deleted
+        const keep = new Set(withFiles.map(x => "f" + x.id));
+        const keys = await idb("files", "readonly", st => st.getAllKeys());
+        const gone = keys.filter(k => !keep.has(k));
+        if (gone.length) await idb("files", "readwrite", st => gone.forEach(k => st.delete(k)));
+        saveOk = true;
+        setSaveState("✓ Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+      } catch (e) {
+        console.error(e); saveOk = false;
+        setSaveState("Autosave isn't available here", true);
+      }
+    }
+    function scheduleSave() {
+      if (restoring) return;
+      if (saveOk) setSaveState("Saving…");
+      clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
+    }
+    // Save after any change
+    ["input", "change", "drop"].forEach(ev => document.addEventListener(ev, scheduleSave, true));
+    document.addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) saveNow(); });
+    const afterRender = f => {  return function (...a) { const r = f.apply(this, a); scheduleSave(); return r; }; };
+    renderDocList = afterRender(renderDocList);
+    renderBases = afterRender(renderBases);
+    renderTakeoffs = afterRender(renderTakeoffs);
+    exChanged = afterRender(exChanged);
+    exRenderDocs = afterRender(exRenderDocs);
+    elChanged = afterRender(elChanged);
+    elRenderPhotos = afterRender(elRenderPhotos);
+    renderRsModel = afterRender(renderRsModel);
+    renderDepAdj = afterRender(renderDepAdj);
+    refreshCounts = afterRender(refreshCounts);
+
+    // Pages hidden at restore time get drawn when their tab opens
+    let redrawEx = false, redrawEl = false;
+    const _show = show;
+    show = function (i) {
+      _show(i);
+      if (redrawEx && document.querySelector(".panel.active #exWrap") && exDoc) { redrawEx = false; exRenderPage(); }
+      if (redrawEl && document.querySelector(".panel.active #elWrap") && elPhoto) { redrawEl = false; elRenderPhoto(); }
+    };
+
+    const openPdfBlob = async blob => pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+    async function restore() {
+      const st = await idb("kv", "readonly", s => s.get("study"));
+      if (!st) return;
+      setSaveState("Restoring…");
+      const getFile = id => idb("files", "readonly", s => s.get("f" + id));
+      findings = st.findings || []; Object.assign(lastAuto, st.lastAuto || {});
+      nextId = st.nextId || 1; capChoice = st.capChoice || "allow"; rsModel = st.rsModel || null;
+      elAmps = st.elAmps ?? 20; elLife = st.elLife || "5";
+      bases = (st.bases || []).map(b => ({ ...b, manual: new Set(b.manual || []) }));
+      takeoffs = st.takeoffs || []; exItems = st.exItems || []; exMeas = st.exMeas || []; elPins = st.elPins || [];
+      for (const d of st.docs || []) {
+        const f = await getFile(d.id); if (!f || !window.pdfjsLib) continue;
+        try { docs.push({ ...d, file: f, stored: true, pdf: await openPdfBlob(f) }); } catch (e) { console.error(e); }
+      }
+      for (const d of st.exDocs || []) {
+        const f = await getFile(d.id); if (!f || !window.pdfjsLib) continue;
+        try { exDocs.push({ ...d, file: f, stored: true, pdf: await openPdfBlob(f) }); } catch (e) { console.error(e); }
+      }
+      for (const p of st.elPhotos || []) {
+        const f = await getFile(p.id); if (!f) continue;
+        elPhotos.push({ ...p, file: f, stored: true, url: URL.createObjectURL(f) });
+      }
+      currentDoc = docs.find(d => d.id === st.currentDoc) || docs[docs.length - 1] || null;
+      exDoc = exDocs.find(d => d.id === st.exDoc) || exDocs[exDocs.length - 1] || null;
+      elPhoto = elPhotos.find(p => p.id === st.elPhoto) || elPhotos[elPhotos.length - 1] || null;
+      // Boxes, in page order so dropdowns that depend on each other fill correctly
+      for (const id of SAVE_FIELDS) {
+        const el = $(id), v = st.fields?.[id];
+        if (!el || v === undefined) continue;
+        if (el.type === "checkbox") el.checked = !!v; else el.value = v;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      refreshCounts(); renderDocList(); renderPages(); syncBases();
+      renderTakeoffs(); renderRsModel();
+      exRenderDocs(); exChanged(); exRenderPage(); redrawEx = true;
+      elRenderPickers(); elChanged(); elRenderPhoto(); redrawEl = true;
+      renderDepAdj(); updateChrome();
+    }
+    $("newStudy").onclick = async () => {
+      if (!confirm("Start a new study? Everything in this one (boxes, highlights, takeoffs, plans, photos) will be cleared.")) return;
+      restoring = true; clearTimeout(saveTimer);
+      try { await idb("kv", "readwrite", s => s.clear()); await idb("files", "readwrite", s => s.clear()); } catch (e) { console.error(e); }
+      location.reload();
+    };
+    (async () => {
+      try { await restore(); } catch (e) { console.error(e); }
+      restoring = false;
+      try { await openDb(); setSaveState(docs.length || bases.length || takeoffs.length ? "✓ Saved" : ""); }
+      catch { saveOk = false; setSaveState("Autosave isn't available here", true); }
+    })();
   </script>
 </body>
 </html>
