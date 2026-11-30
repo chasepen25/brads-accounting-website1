@@ -96,6 +96,24 @@
     .stat b.good { color: var(--good); }
 
     main { padding: 30px 32px 60px; max-width: 1240px; margin: 0 auto; }
+    main:has(.panel.wide.active) { max-width: 1680px; }
+
+    /* Overview: workpapers left, details + bases right */
+    .combo { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 22px; align-items: start; margin-top: 8px; }
+    .combo-h { font-family: var(--serif); font-size: 20px; font-weight: 600; color: var(--navy); margin: 14px 0 0; }
+    .combo-right { position: sticky; top: 44px; max-height: calc(100vh - 56px); overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+    .combo-right .section { margin-top: 12px; padding: 18px; }
+    .combo-right .grid, .combo-right .grid.four { grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+    .combo-right .field.two { grid-column: span 2; }
+    .combo-right .bases-top { margin-top: 10px; }
+    .combo-right .note { font-size: 11.5px; }
+    .combo-right .summary { gap: 16px; }
+    .combo-right .bonus { flex-wrap: wrap; }
+    .combo-left .page-side { width: 190px; }
+    @media (max-width: 1180px) {
+      .combo { grid-template-columns: 1fr; }
+      .combo-right { position: static; max-height: none; overflow: visible; }
+    }
     .panel { display: none; }
     .panel.active { display: block; }
     .panel h2 { margin: 0 0 6px; font-family: var(--serif); font-size: 28px; font-weight: 600; color: var(--navy); letter-spacing: -.2px; }
@@ -523,7 +541,7 @@
 
     <div class="section">
       <h3>From workpapers</h3>
-      <div class="hint">Fills in automatically when you highlight these on the Workpapers tab (purchase values). Improvements show on the Bases tab.</div>
+      <div class="hint">Fills in as you highlight on the left (purchase values). Improvements show under Bases below.</div>
       <div class="grid">
         <div class="field"><label for="parcelNumber">Parcel number</label><input id="parcelNumber"></div>
         <div class="field"><label for="purchasePrice">Purchase price</label><input id="purchasePrice"></div>
@@ -709,9 +727,7 @@
   <script src="vendor/pdf.min.js"></script>
   <script>
     const tabs = [
-      ["Workpapers", "Upload the documents that support the study's values in an audit, and highlight where each value appears."],
-      ["Overview", "Property summary and study details."],
-      ["Bases", "Each basis being studied: the purchase, improvements, and any others. Fills in from Workpapers."],
+      ["Overview", "Upload the workpapers and highlight each value on the left. The study details and bases on the right fill in as you go."],
       ["Takeoffs", "Line items reclassified out of each basis, estimated from RS Means or from actual costs."],
       ["Exterior", "Measure site work on the plan: areas, lengths, counts, and walls. Results flow into Takeoffs as 15-year property."],
       ["Electrical", "Pin each breaker on the panel photos by amps and life to find the share of electrical that's 5, 7, 15-year, or building."],
@@ -725,7 +741,7 @@
     // ---------- Tabs ----------
     const nav = document.getElementById("tabs");
     const main = document.getElementById("panels");
-    const templates = { "Workpapers": "workpapers-panel", "Overview": "overview-form", "Bases": "bases-panel", "Takeoffs": "takeoffs-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
+    const templates = { "Overview": "overview-combined", "Takeoffs": "takeoffs-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
 
     tabs.forEach(([name, desc], i) => {
       const btn = document.createElement("button");
@@ -736,7 +752,22 @@
       const panel = document.createElement("section");
       panel.className = "panel";
       panel.innerHTML = `<h2>${name}</h2><p>${desc}</p>`;
-      if (templates[name]) {
+      if (name === "Overview") {
+        // Workpapers on the left; study details and bases on the right
+        panel.classList.add("wide");
+        const combo = document.createElement("div");
+        combo.className = "combo";
+        combo.innerHTML = `<div class="combo-left"><h3 class="combo-h">Workpapers</h3></div>
+          <div class="combo-right"><h3 class="combo-h">Study &amp; property</h3><div id="comboOverview"></div>
+            <h3 class="combo-h" style="margin-top:28px">Bases</h3><div id="comboBases"></div></div>`;
+        combo.querySelector(".combo-left").appendChild(document.getElementById("workpapers-panel").content.cloneNode(true));
+        combo.querySelector("#comboOverview").appendChild(document.getElementById("overview-form").content.cloneNode(true));
+        combo.querySelector("#comboBases").appendChild(document.getElementById("bases-panel").content.cloneNode(true));
+        // The fields that fill from highlights go first, so they're in view while you work
+        const fromWp = combo.querySelector("#comboOverview #parcelNumber").closest(".section");
+        combo.querySelector("#comboOverview").prepend(fromWp);
+        panel.appendChild(combo);
+      } else if (templates[name]) {
         panel.appendChild(document.getElementById(templates[name]).content.cloneNode(true));
       } else {
         panel.insertAdjacentHTML("beforeend", `<div class="card"><b>Coming soon</b>This step isn't built yet.</div>`);
@@ -987,7 +1018,7 @@
       pages.innerHTML = "";
       if (!currentDoc) return;
 
-      const width = Math.min(860, Math.max(420, pages.clientWidth - 250));
+      const width = Math.min(860, Math.max(360, pages.clientWidth - 206));
       for (let n = 1; n <= currentDoc.numPages; n++) {
         const page = await currentDoc.pdf.getPage(n);
         if (token !== renderToken) return;   // user switched documents
@@ -1391,7 +1422,7 @@
       const total = bases.reduce((s, b) => s + (depreciable(b) || 0), 0);
       $("basesTotal").innerHTML = bases.length
         ? `${bases.length} bas${bases.length > 1 ? "es" : "is"} · Total depreciable basis <b>${money(total)}</b>`
-        : "No bases yet. Highlight a purchase price or improvement cost on Workpapers, or add one here.";
+        : "No bases yet. Highlight a purchase price or improvement cost on the left, or add one here.";
 
       list.innerHTML = bases.map(b => {
         const bonus = bonusFor(b);
@@ -1608,7 +1639,7 @@
       if (rs && (qty === null || qty <= 0)) { toast("Enter a quantity."); return $("toQty").focus(); }
       if (!rs && !actualName) { toast("Name the item."); return $("toActName").focus(); }
       if (!rs && (actualCost === null || actualCost <= 0)) { toast("Enter the actual cost."); return $("toActCost").focus(); }
-      if (!basisId) { toast(bases.length ? "Pick the basis this comes out of." : "Add a basis on the Bases tab first."); return $("toBasis").focus(); }
+      if (!basisId) { toast(bases.length ? "Pick the basis this comes out of." : "Add a basis on the Overview tab first."); return $("toBasis").focus(); }
       if (!form.life) { toast("Pick a life: 5, 7 or 15 years."); return; }
       if (!category) { toast("Pick a category."); return $("toCategory").focus(); }
 
@@ -1631,7 +1662,7 @@
       const sel = $("toBasis"), keep = sel.value;
       sel.innerHTML = bases.length
         ? (bases.length > 1 ? `<option value="">Select…</option>` : "") + bases.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")
-        : `<option value="">No bases yet. Add one on the Bases tab</option>`;
+        : `<option value="">No bases yet. Add one on the Overview tab</option>`;
       if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
 
       const lives = [5, 7, 15];
