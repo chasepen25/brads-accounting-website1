@@ -369,6 +369,13 @@
     .da-choice button small { display: block; opacity: .8; font-size: 11.5px; }
     .da-split { display: flex; height: 30px; border-radius: 6px; overflow: hidden; margin: 4px 0 10px; background: var(--tint); }
     .da-split div { display: grid; place-items: center; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; min-width: 0; }
+    table.ucd td, table.ucd th { white-space: nowrap; }
+    table.ucd td:nth-child(2) { white-space: normal; min-width: 200px; }
+    table.ucd tr.grand-ucd td { border-top: 2px solid var(--navy); font-size: 14px; }
+    table.ucd tr.cat-row td { font-weight: 700; color: var(--ink2); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; padding-top: 12px; border-bottom: 1px solid var(--line); }
+    table.ucd tr.cat-sub td { color: var(--muted); font-size: 12px; font-style: italic; }
+    table.ucd tbody tr:not(.group-row):not(.cat-row):not(.total):not(.cat-sub) td:nth-child(2) { padding-left: 18px; }
+    #ucdTable { overflow-x: auto; }
     .rs-card { margin-top: 14px; }
     .rs-head { display: flex; gap: 22px; flex-wrap: wrap; align-items: baseline; margin-bottom: 10px; }
     .rs-head .big { font-family: var(--serif); font-size: 26px; font-weight: 600; color: var(--navy); }
@@ -737,14 +744,21 @@
     </div>
 
     <div class="section">
-      <h3>4 · Result</h3>
-      <div id="daResult"></div>
+      <h3>4 · Adjustment factor for estimated lines</h3>
+      <div id="daAdj"></div>
     </div>
 
     <div class="section">
-      <h3>Schedule B preview</h3>
-      <div class="hint" style="margin:-8px 0 12px;font-size:12px;color:var(--muted)">Estimated lines are multiplied by the adjustment factor. Actual costs are not. Indirect costs come later.</div>
-      <div id="daSchedB"></div>
+      <h3>5 · Result</h3>
+      <div id="daResult"></div>
+    </div>
+  </template>
+
+  <!-- ===================== UNIT COST DETAIL ===================== -->
+  <template id="ucd-panel">
+    <div class="section">
+      <div id="ucdHead"></div>
+      <div id="ucdTable" style="margin-top:14px"></div>
     </div>
   </template>
 
@@ -810,8 +824,8 @@
       ["Takeoffs", "Line items reclassified out of each basis, estimated from RS Means or from actual costs."],
       ["Exterior", "Measure site work on the plan: areas, lengths, counts, and walls. Results flow into Takeoffs as 15-year property."],
       ["Electrical", "Pin each breaker on the panel photos by amps and life to find the share of electrical that's 5, 7, 15-year, or building."],
-      ["Depr Adj", "Reconciles the found costs to the basis: compares what's left to estimate with what RSMeans says the building should cost, and scales the estimated lines to fit."],
-      ["Unit Cost Detail", "Unit costs with location adjustments."],
+      ["Depr Adj", "Compares the depreciable basis with what RSMeans says the building should cost, and works out the factor that scales the estimated lines."],
+      ["Unit Cost Detail", "Schedule B: every line, with its adjustment factor, direct cost, indirect cost, and total."],
       ["Indirect Costs", "Soft costs allocated across components."],
       ["Depreciation Report", "MACRS schedules by asset class."],
       ["Review & Deliver", "Final checks and client deliverables."]
@@ -820,7 +834,7 @@
     // ---------- Tabs ----------
     const nav = document.getElementById("tabs");
     const main = document.getElementById("panels");
-    const templates = { "Overview": "overview-combined", "Takeoffs": "takeoffs-panel", "Depr Adj": "depadj-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
+    const templates = { "Overview": "overview-combined", "Takeoffs": "takeoffs-panel", "Depr Adj": "depadj-panel", "Unit Cost Detail": "ucd-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
 
     tabs.forEach(([name, desc], i) => {
       const btn = document.createElement("button");
@@ -847,6 +861,7 @@
         combo.querySelector("#comboOverview").prepend(fromWp);
         panel.appendChild(combo);
       } else if (templates[name]) {
+        if (name === "Unit Cost Detail") panel.classList.add("wide");
         panel.appendChild(document.getElementById(templates[name]).content.cloneNode(true));
       } else {
         panel.insertAdjacentHTML("beforeend", `<div class="card"><b>Coming soon</b>This step isn't built yet.</div>`);
@@ -2499,7 +2514,7 @@
         </tbody></table>`;
     }
 
-    function elChanged() { elRenderPhotos(); elDrawPins(); elRenderResult(); }
+    function elChanged() { elRenderPhotos(); elDrawPins(); elRenderResult(); if (typeof renderDepAdj === "function") { renderDepAdj(); updateChrome(); } }
     window.addEventListener("resize", () => { if (elPhoto && document.querySelector(".panel.active #elWrap")) elRenderPhoto(); });
     elRenderPickers(); elRenderResult();
 
@@ -2586,20 +2601,50 @@
       el.querySelector(".rs-file button").onclick = () => { rsModel = null; renderRsModel(); renderDepAdj(); updateChrome(); };
     }
 
-    // ---------- Depr Adj: reconcile the found costs to the basis ----------
-    let capChoice = "allow";       // when the factor is over 100% and segregated goes past 40%
+    // ---------- Depr Adj + Schedule B ----------
+    // Depreciation adjustment = left to estimate ÷ (RS $/SF × SF × location × historical × reconcile)
+    //   left to estimate = depreciable basis − actual short-life costs − actual structural costs
+    // Adjustment factor      = location × historical × depreciation adjustment  (estimated lines only)
+    let capChoice = "allow";       // when the dep adj is over 100% and segregated goes past 40%
     const LOCATION_FACTOR = 1;     // City Cost Index: to be added
+    const HISTORICAL_FACTOR = 1;   // historical index: left off for now
     $("daReconcile").addEventListener("input", () => { renderDepAdj(); updateChrome(); });
+
+    // A system's $/SF from the RSMeans estimate, by name
+    const rsSystem = re => rsModel ? rsModel.systems.find(x => re.test(x.name)) : null;
+    // Building components priced straight off the SF model (not adjusted)
+    const SF_COMPONENTS = [
+      { re: /plumbing/i, name: "Plumbing", csi: "D20" },
+      { re: /hvac|heating|air\s*cond/i, name: "HVAC", csi: "D30" },
+      { re: /fire\s*protect|sprinkler/i, name: "Fire Protection", csi: "D40" },
+      { re: /roof/i, name: "Roofing", csi: "B30" }
+    ];
+
+    // Every Schedule B line before the factor: takeoffs (estimated + actual), electrical, SF-model building components
+    function scheduleLines(sf) {
+      const out = takeoffs.map(t => ({ ...t, type: t.source === "actual" ? "Actual" : "Estimate" }));
+      if (!rsModel || !sf) return out;
+      const elec = rsSystem(/electric/i);
+      if (elec) {
+        const elecTotal = elec.costPerSF * sf;
+        const sh = elPins.length ? elShares() : null;
+        if (sh) sh.filter(x => x.key !== "B" && x.pct > 0).forEach(x => out.push({
+          id: "eds" + x.key, source: "electrical", type: "Estimate", csi: "260533", name: `Electrical Distribution System (${x.label})`,
+          unit: "% of elec.", qty: x.pct * 100, unitCost: elecTotal / 100, total: elecTotal * x.pct, life: +x.key, category: "Electrical & Power" }));
+        const bShare = sh ? (sh.find(x => x.key === "B") || {}).pct || 0 : 1;
+        if (bShare > 0) out.push({ id: "sfm-elec", source: "sfmodel", type: "SF Model", csi: elec.code || "D50", name: "Electrical Distribution System (building)",
+          unit: "S.F.", qty: sf, unitCost: elec.costPerSF * bShare, total: elec.costPerSF * bShare * sf, life: 0, category: "Electrical & Power" });
+      }
+      SF_COMPONENTS.forEach(c => {
+        const x = rsSystem(c.re); if (!x || !x.costPerSF) return;
+        out.push({ id: "sfm-" + c.name, source: "sfmodel", type: "SF Model", csi: x.code || c.csi, name: c.name,
+          unit: "S.F.", qty: sf, unitCost: x.costPerSF, total: x.costPerSF * sf, life: 0, category: c.name });
+      });
+      return out;
+    }
 
     function depAdjCalc() {
       const dep = bases.reduce((s, b) => s + (basisDepreciable(b) || 0), 0);
-      const sum = list => list.reduce((s, t) => s + t.total, 0);
-      const actual = takeoffs.filter(t => t.source === "actual");
-      const actualShort = sum(actual.filter(t => t.life > 0));
-      const actualStruct = sum(actual.filter(t => t.life === 0));
-      const estimated = takeoffs.filter(t => t.source !== "actual");
-      const estRaw = sum(estimated);
-      const remainder = dep - actualShort - actualStruct;
       const sf = num($("totalSqft").value);
       const rsPSF = rsModel ? rsModel.costPerSF : null;
       const reconcile = (num($("daReconcile").value) ?? 100) / 100;
@@ -2607,21 +2652,33 @@
       if (!dep) missing.push("a basis on the <b>Overview</b> tab");
       if (!rsPSF) missing.push("the RSMeans estimate PDF on the <b>Takeoffs</b> tab");
       if (!sf) missing.push("the property's <b>Total sq ft</b> on the Overview tab");
-      const r = { dep, actualShort, actualStruct, estRaw, remainder, sf, rsPSF, reconcile, location: LOCATION_FACTOR, missing, ok: !missing.length, estimated, actual };
-      if (!r.ok) return r;
+      const lines = scheduleLines(sf);
+      const r = { dep, sf, rsPSF, reconcile, location: LOCATION_FACTOR, historical: HISTORICAL_FACTOR, missing, ok: !missing.length, lines };
+      const sum = (list, k = "total") => list.reduce((s, t) => s + (t[k] || 0), 0);
+      const isEst = l => l.type === "Estimate";
+      r.estRaw = sum(lines.filter(isEst));
+      r.actualShort = sum(lines.filter(l => l.type === "Actual" && l.life > 0));
+      r.actualStruct = sum(lines.filter(l => l.type === "Actual" && l.life === 0));
+      r.leftToEstimate = dep - r.actualShort - r.actualStruct;
+      if (!r.ok) { lines.forEach(l => { l.adj = isEst(l) ? null : 1; l.direct = isEst(l) ? null : l.total; }); return r; }
       r.rsCost = sf * rsPSF;
-      r.adjRS = r.rsCost * LOCATION_FACTOR * reconcile;
-      r.factorRaw = r.adjRS > 0 ? remainder / r.adjRS : 0;
-      const segAt = f => (actualShort + estRaw * LOCATION_FACTOR * f) / dep;
-      r.segAtRaw = segAt(r.factorRaw);
-      r.needsChoice = r.factorRaw > 1 && r.segAtRaw > 0.40;
-      r.factor = r.needsChoice && capChoice === "cap" ? 1 : r.factorRaw;
-      r.lineFactor = LOCATION_FACTOR * r.factor;
-      r.estAdj = estRaw * r.lineFactor;
-      r.segregated = actualShort + r.estAdj;
+      r.adjRS = r.rsCost * LOCATION_FACTOR * HISTORICAL_FACTOR * reconcile;
+      r.depAdjRaw = r.adjRS > 0 ? r.leftToEstimate / r.adjRS : 0;
+      const adjAt = d => LOCATION_FACTOR * HISTORICAL_FACTOR * d;
+      const segAt = d => (r.actualShort + sum(lines.filter(l => isEst(l) && l.life > 0)) * adjAt(d)) / dep;
+      r.segAtRaw = segAt(r.depAdjRaw);
+      r.needsChoice = r.depAdjRaw > 1 && r.segAtRaw > 0.40;
+      r.depAdj = r.needsChoice && capChoice === "cap" ? 1 : r.depAdjRaw;
+      r.adjFactor = adjAt(r.depAdj);
+      lines.forEach(l => { l.adj = isEst(l) ? r.adjFactor : 1; l.direct = l.total * l.adj; l.indirect = null; });
+      r.segregated = sum(lines.filter(l => l.life > 0), "direct");
       r.segPct = r.segregated / dep;
-      r.buildingResidual = remainder - r.estAdj;
-      r.building = r.buildingResidual + actualStruct;
+      r.building = dep - r.segregated;
+      r.sfComponents = sum(lines.filter(l => l.type === "SF Model"), "direct");
+      // What's left of the depreciable basis after every other line: the building structure
+      r.structureRemainder = dep - sum(lines, "direct");
+      lines.push({ id: "structure", type: "Remainder", csi: "", name: "Building Structure Remainder", unit: "", qty: null, unitCost: null,
+                   total: null, adj: null, direct: r.structureRemainder, indirect: null, life: 0, category: "Building Structure" });
       return r;
     }
 
@@ -2634,43 +2691,53 @@
         <tr><td></td><td>Depreciable basis <span class="sub">All bases, land removed</span></td><td class="n">${money(r.dep)}</td></tr>
         <tr><td class="op">−</td><td>Actual short-life costs <span class="sub">Actual-cost items on 5, 7 or 15-year</span></td><td class="n">${money(r.actualShort)}</td></tr>
         <tr><td class="op">−</td><td>Actual structural costs <span class="sub">Actual-cost items marked Building</span></td><td class="n">${money(r.actualStruct)}</td></tr>
-        <tr class="res"><td class="op">=</td><td>Left to estimate</td><td class="n">${money(r.remainder)}</td></tr></table>`;
+        <tr class="res"><td class="op">=</td><td>Left to estimate</td><td class="n">${money(r.leftToEstimate)}</td></tr></table>`;
 
       $("daModel").innerHTML = `<table class="calc">
         <tr><td></td><td>Property size <span class="sub">Total sq ft on Overview</span></td><td class="n">${r.sf ? fmt(r.sf) + " SF" : "—"}</td></tr>
         <tr><td class="op">×</td><td>RSMeans cost per SF <span class="sub">${rsModel ? esc(rsModel.file) : "From the estimate on Takeoffs"}</span></td><td class="n">${r.rsPSF ? money2(r.rsPSF) : "—"}</td></tr>
         <tr><td class="op">×</td><td>Location adjustment <span class="sub">City Cost Index</span></td><td class="n pending">100% · to come</td></tr>
+        <tr><td class="op">×</td><td>Historical adjustment</td><td class="n pending">100% · left off for now</td></tr>
         <tr><td class="op">×</td><td>Reconcile adjustment</td><td class="n">${pctS(r.reconcile)}</td></tr>
         <tr class="res"><td class="op">=</td><td>Adjusted RSMeans cost</td><td class="n">${r.ok ? money(r.adjRS) : "—"}</td></tr></table>`;
 
       if (!r.ok) {
-        $("daFactor").innerHTML = `<div class="pending">Shows once the items above are in.</div>`;
-        $("daCap").classList.add("hidden"); $("daResult").innerHTML = ""; renderSchedB(r); return;
+        $("daFactor").innerHTML = $("daAdj").innerHTML = `<div class="pending">Shows once the items above are in.</div>`;
+        $("daCap").classList.add("hidden"); $("daResult").innerHTML = ""; renderUCD(r); return;
       }
       $("daFactor").innerHTML = `<div class="da-big">
-          <div class="pct">${pctS(r.factor)}</div>
-          <div class="eq">Left to estimate <b>${money(r.remainder)}</b><br>÷ Adjusted RSMeans cost <b>${money(r.adjRS)}</b>
-            ${r.factor !== r.factorRaw ? `<br><b>Capped at 100%</b> (calculated ${pctS(r.factorRaw)})` : ""}</div>
-          <div class="da-psf"><div><span>Left to estimate per SF</span><b>${money2(r.remainder / r.sf)}</b></div>
+          <div class="pct">${pctS(r.depAdj)}</div>
+          <div class="eq">Left to estimate <b>${money(r.leftToEstimate)}</b><br>÷ Adjusted RSMeans cost <b>${money(r.adjRS)}</b>
+            ${r.depAdj !== r.depAdjRaw ? `<br><b>Capped at 100%</b> (calculated ${pctS(r.depAdjRaw)})` : ""}</div>
+          <div class="da-psf"><div><span>Left to estimate per SF</span><b>${money2(r.leftToEstimate / r.sf)}</b></div>
             <div><span>RSMeans per SF (adjusted)</span><b>${money2(r.adjRS / r.sf)}</b></div></div>
         </div>
-        <div style="margin-top:12px;font-size:13px;color:var(--ink2)">Each estimated line is multiplied by <b>${pctS(r.lineFactor)}</b>.
-          ${r.factor < 1 ? "The property cost less to build than the RSMeans model, so estimated costs come down." : r.factor > 1 ? "The property cost more to build than the RSMeans model, so estimated costs go up." : r.factorRaw > 1 ? "The property cost more than the RSMeans model, but the factor is capped, so estimated costs stay as RSMeans prices them." : ""}</div>`;
+        <div style="margin-top:12px;font-size:13px;color:var(--ink2)">${r.depAdj < 1 ? "The property cost less than the RSMeans model, so estimated costs come down."
+          : r.depAdj > 1 ? "The property cost more than the RSMeans model, so estimated costs go up."
+          : r.depAdjRaw > 1 ? "The property cost more than the RSMeans model, but the adjustment is capped, so estimated costs stay as RSMeans prices them." : ""}</div>`;
 
       const cap = $("daCap");
       cap.classList.toggle("hidden", !r.needsChoice);
       if (r.needsChoice) {
-        cap.innerHTML = `<div class="da-warn">At ${pctS(r.factorRaw)}, segregated costs would be <b>${pctS(r.segAtRaw)}</b> of the depreciable basis, above 40%.
+        const capSeg = (r.actualShort + r.lines.filter(l => l.type === "Estimate" && l.life > 0).reduce((s, l) => s + l.total, 0) * LOCATION_FACTOR * HISTORICAL_FACTOR) / r.dep;
+        cap.innerHTML = `<div class="da-warn">At ${pctS(r.depAdjRaw)}, segregated costs would be <b>${pctS(r.segAtRaw)}</b> of the depreciable basis, above 40%.
           <div class="da-choice">
-            <button data-c="allow" class="${capChoice === "allow" ? "on" : ""}">Allow ${pctS(r.factorRaw)}<small>Segregated ${pctS(r.segAtRaw)}</small></button>
-            <button data-c="cap" class="${capChoice === "cap" ? "on" : ""}">Cap at 100%<small>Segregated ${pctS((r.actualShort + r.estRaw * LOCATION_FACTOR) / r.dep)}</small></button>
+            <button data-c="allow" class="${capChoice === "allow" ? "on" : ""}">Allow ${pctS(r.depAdjRaw)}<small>Segregated ${pctS(r.segAtRaw)}</small></button>
+            <button data-c="cap" class="${capChoice === "cap" ? "on" : ""}">Cap at 100%<small>Segregated ${pctS(capSeg)}</small></button>
           </div></div>`;
         cap.querySelectorAll("button").forEach(b => b.onclick = () => { capChoice = b.dataset.c; renderDepAdj(); updateChrome(); });
       }
 
+      $("daAdj").innerHTML = `<table class="calc">
+        <tr><td></td><td>Location adjustment</td><td class="n pending">100%</td></tr>
+        <tr><td class="op">×</td><td>Historical adjustment</td><td class="n pending">100%</td></tr>
+        <tr><td class="op">×</td><td>Depreciation adjustment</td><td class="n">${pctS(r.depAdj)}</td></tr>
+        <tr class="res"><td class="op">=</td><td>Adjustment factor <span class="sub">Applied line by line to estimated items on Unit Cost Detail. Actual costs and SF-model building components are not adjusted.</span></td><td class="n">${r.adjFactor.toFixed(3)}</td></tr></table>`;
+
+      const est = r.lines.filter(l => l.type === "Estimate" && l.life > 0).reduce((s, l) => s + l.direct, 0);
       const parts = [
         { label: "Actual short-life", v: r.actualShort, c: "#a855f7" },
-        { label: "Estimated short-life (adjusted)", v: r.estAdj, c: "#22c55e" },
+        { label: "Estimated short-life (adjusted)", v: est, c: "#22c55e" },
         { label: "Building", v: Math.max(0, r.building), c: "#64748b" }
       ];
       $("daResult").innerHTML = `
@@ -2679,31 +2746,55 @@
           ${parts.map(x => `<tr><td class="op"><span class="dot" style="background:${x.c};margin:0"></span></td><td>${x.label}</td><td class="n">${money(x.v)}</td><td class="n" style="width:80px">${pctS(x.v / r.dep)}</td></tr>`).join("")}
           <tr class="res"><td></td><td>Segregated (5, 7 and 15-year)</td><td class="n">${money(r.segregated)}</td><td class="n">${pctS(r.segPct)}</td></tr>
         </table>
-        ${r.buildingResidual < 0 ? `<div class="da-warn"><b>The adjusted estimates are more than what's left to estimate</b> by ${money(-r.buildingResidual)}. Check the takeoffs or the RSMeans model.</div>` : ""}`;
-      renderSchedB(r);
+        ${r.building < 0 ? `<div class="da-warn"><b>Segregated costs are more than the depreciable basis</b> by ${money(-r.building)}. Check the takeoffs or the RSMeans model.</div>` : ""}`;
+      renderUCD(r);
     }
 
-    function renderSchedB(r) {
-      const rows = [...r.estimated, ...r.actual];
-      if (!rows.length) { $("daSchedB").innerHTML = `<div class="pending">Add line items on Takeoffs or Exterior.</div>`; return; }
-      const f = r.ok ? r.lineFactor : null;
-      let tot = 0, totDirect = 0;
-      $("daSchedB").innerHTML = `<table class="t"><thead><tr><th>Description</th><th>Type</th><th class="n">Qty</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Total</th><th class="n">Adj factor</th><th class="n">Direct</th><th>Life</th></tr></thead><tbody>
-        ${rows.map(t => {
-          const isAct = t.source === "actual";
-          const direct = isAct ? t.total : (f === null ? null : t.total * f);
-          tot += t.total; totDirect += direct || 0;
-          return `<tr><td>${esc(t.name)}${t.csi ? `<br><span class="csi">CSI ${t.csi}</span>` : ""}</td>
-            <td><span class="src-tag ${isAct ? "actual" : ""}">${isAct ? "Actual" : "Estimated"}</span></td>
-            <td class="n">${t.qty !== null ? (+t.qty.toFixed(2)).toLocaleString() : ""}</td><td>${t.unit ? esc(unitLabel(t.unit)) : ""}</td>
-            <td class="n">${t.unitCost !== null ? money2(t.unitCost) : ""}</td>
-            <td class="n">${isAct ? "" : money2(t.total)}</td>
-            <td class="n">${isAct ? "" : f === null ? "—" : f.toFixed(3)}</td>
-            <td class="n"><b>${direct === null ? "—" : money2(direct)}</b></td>
-            <td>${lifeLabel(t.life)}</td></tr>`;
+    // ---------- Unit Cost Detail (Schedule B) ----------
+    function renderUCD(r) {
+      const pctS = v => (v * 100).toFixed(1) + "%";
+      $("ucdHead").innerHTML = r.ok
+        ? `<div class="da-big" style="gap:18px"><div class="pct" style="font-size:40px">${r.adjFactor.toFixed(3)}</div>
+            <div class="eq">Adjustment factor = location <b>100%</b> × historical <b>100%</b> × depreciation adjustment <b>${pctS(r.depAdj)}</b><br>
+            Applied to <b>estimated</b> lines only. Actual costs and SF-model building components stay as they are.</div></div>`
+        : `<div class="card" style="text-align:left;margin-top:0"><b>The adjustment factor isn't ready yet</b>Add ${r.missing.join(", ")}. Lines show below without it.</div>`;
+      const lines = r.lines;
+      if (!lines.length) { $("ucdTable").innerHTML = `<div class="pending">Add line items on Takeoffs or Exterior.</div>`; return; }
+      const groups = [5, 7, 15, 0].map(l => ({ life: l, rows: lines.filter(x => x.life === l) })).filter(g => g.rows.length);
+      const S = (rows, k) => rows.reduce((s, x) => s + (x[k] || 0), 0);
+      const cell = v => v === null || v === undefined ? "—" : money2(v);
+      const row = x => `<tr>
+          <td><span class="csi">${esc(x.csi || "")}</span></td>
+          <td>${esc(x.name)}</td>
+          <td>${x.type === "Remainder" ? "" : `<span class="src-tag ${x.type === "Actual" ? "actual" : ""}">${x.type}</span>`}</td>
+          <td class="n">${x.qty !== null && x.qty !== undefined ? (+(+x.qty).toFixed(2)).toLocaleString() : ""}</td>
+          <td>${esc(x.unit || "")}</td>
+          <td class="n">${x.unitCost !== null && x.unitCost !== undefined ? money2(x.unitCost) : ""}</td>
+          <td class="n">${x.type === "Actual" || x.type === "Remainder" ? "" : money2(x.total)}</td>
+          <td class="n">${x.type !== "Estimate" ? "" : x.adj === null ? "—" : x.adj.toFixed(3)}</td>
+          <td class="n">${cell(x.direct)}</td>
+          <td class="n pending">—</td>
+          <td class="n"><b>${cell(x.direct)}</b></td></tr>`;
+      const sub = (label, rows, cls) => `<tr class="${cls}"><td></td><td colspan="5">${label}</td><td class="n">${money2(S(rows.filter(x => x.type === "Estimate" || x.type === "SF Model"), "total"))}</td><td></td>
+          <td class="n">${r.ok ? money2(S(rows, "direct")) : "—"}</td><td class="n pending">—</td><td class="n">${r.ok ? money2(S(rows, "direct")) : "—"}</td></tr>`;
+      $("ucdTable").innerHTML = `<table class="t ucd"><thead><tr><th>CSI</th><th>Description</th><th>Type</th><th class="n">Qty</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Total</th>
+          <th class="n">Adj factor</th><th class="n">Direct</th><th class="n">Indirect</th><th class="n">Total</th></tr></thead><tbody>
+        ${groups.map(g => {
+          // Within a life, one block per category (largest first), as on Takeoffs
+          const cats = [...new Set(g.rows.map(x => x.category || "Other"))]
+            .sort((a, b) => (a === "Building Structure") - (b === "Building Structure")
+              || S(g.rows.filter(x => (x.category || "Other") === b), "total") - S(g.rows.filter(x => (x.category || "Other") === a), "total"));
+          return `<tr class="group-row"><td colspan="11">${lifeLabel(g.life)}${g.life ? " property" : " (27.5 / 39-year)"}</td></tr>`
+            + cats.map(c => {
+                const rows = g.rows.filter(x => (x.category || "Other") === c);
+                return `<tr class="cat-row"><td></td><td colspan="10">${esc(c)}</td></tr>` + rows.map(row).join("")
+                  + (rows.length > 1 ? sub(`${esc(c)} subtotal`, rows, "cat-sub") : "");
+              }).join("")
+            + sub(`${lifeLabel(g.life)} subtotal`, g.rows, "total");
         }).join("")}
-        <tr class="total"><td>Total</td><td></td><td></td><td></td><td></td><td class="n">${money2(r.estRaw)}</td><td></td><td class="n">${r.ok ? money2(totDirect) : "—"}</td><td></td></tr>
-      </tbody></table>`;
+        ${sub("All lines", lines, "total grand-ucd")}
+      </tbody></table>
+      <div class="note">Indirect costs are still being worked out, so Total equals Direct for now.</div>`;
     }
 
     // Re-work the adjustment whenever takeoffs, bases or the size change
