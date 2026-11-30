@@ -341,6 +341,42 @@
     .src-tag.actual { background: var(--warn-bg); color: var(--warn); }
     .group-row td { background: var(--tint2); font-weight: 700; color: var(--navy); }
 
+    /* Depr Adj */
+    .da-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+    @media (max-width: 900px) { .da-grid { grid-template-columns: 1fr; } }
+    table.calc { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.calc td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
+    table.calc td.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    table.calc td.op { width: 18px; color: var(--muted); text-align: center; }
+    table.calc tr.res td { border-top: 2px solid var(--navy); border-bottom: 0; font-weight: 700; color: var(--navy); }
+    table.calc .sub { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+    .pending { color: var(--muted); font-style: italic; }
+    .da-inline { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--ink2); }
+    .da-inline input { width: 80px; font: inherit; font-size: 14px; color: var(--ink); background: var(--paper); border: 1px solid var(--line2); border-radius: 6px; padding: 5px 8px; text-align: right; }
+    .da-big { display: flex; align-items: center; gap: 26px; flex-wrap: wrap; }
+    .da-big .pct { font-family: var(--serif); font-size: 52px; font-weight: 600; color: var(--navy); line-height: 1; }
+    .da-big .eq { font-size: 14px; color: var(--ink2); line-height: 1.7; }
+    .da-big .eq b { color: var(--ink); }
+    .da-psf { display: flex; gap: 14px; margin-left: auto; }
+    .da-psf div { background: var(--tint2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; min-width: 150px; }
+    .da-psf span { display: block; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+    .da-psf b { font-size: 18px; color: var(--navy); }
+    .da-warn { margin-top: 16px; border: 1px solid #e5484d66; background: #e5484d14; border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+    .da-warn b { color: #e5484d; }
+    .da-choice { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .da-choice button { font: inherit; font-size: 13px; border: 1.5px solid var(--line2); background: var(--paper); color: var(--ink); border-radius: 7px; padding: 8px 12px; cursor: pointer; text-align: left; }
+    .da-choice button.on { border-color: var(--solid); background: var(--solid); color: #fff; }
+    .da-choice button small { display: block; opacity: .8; font-size: 11.5px; }
+    .da-split { display: flex; height: 30px; border-radius: 6px; overflow: hidden; margin: 4px 0 10px; background: var(--tint); }
+    .da-split div { display: grid; place-items: center; color: #fff; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; min-width: 0; }
+    .rs-card { margin-top: 14px; }
+    .rs-head { display: flex; gap: 22px; flex-wrap: wrap; align-items: baseline; margin-bottom: 10px; }
+    .rs-head .big { font-family: var(--serif); font-size: 26px; font-weight: 600; color: var(--navy); }
+    .rs-head span { font-size: 13px; color: var(--ink2); }
+    .rs-file { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .rs-file button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; }
+    .rs-file button:hover { color: #e5484d; }
+
     /* Exterior */
     .ex-wrap { display: grid; grid-template-columns: 290px 1fr; gap: 16px; margin-top: 16px; align-items: start; }
     .ex-panel { position: sticky; top: 46px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px; max-height: calc(100vh - 60px); overflow-y: auto; }
@@ -679,8 +715,51 @@
     </div>
   </template>
 
+  <!-- ===================== DEPR ADJ ===================== -->
+  <template id="depadj-panel">
+    <div id="daMissing"></div>
+    <div class="da-grid">
+      <div class="section">
+        <h3>1 · What's left to estimate</h3>
+        <div id="daRecon"></div>
+      </div>
+      <div class="section">
+        <h3>2 · What RSMeans says it should cost</h3>
+        <div id="daModel"></div>
+        <div class="da-inline"><label for="daReconcile">Reconcile adjustment</label><input id="daReconcile" class="money" inputmode="decimal" value="100"> %</div>
+      </div>
+    </div>
+
+    <div class="section da-factor">
+      <h3>3 · Depreciation adjustment</h3>
+      <div id="daFactor"></div>
+      <div id="daCap" class="hidden"></div>
+    </div>
+
+    <div class="section">
+      <h3>4 · Result</h3>
+      <div id="daResult"></div>
+    </div>
+
+    <div class="section">
+      <h3>Schedule B preview</h3>
+      <div class="hint" style="margin:-8px 0 12px;font-size:12px;color:var(--muted)">Estimated lines are multiplied by the adjustment factor. Actual costs are not. Indirect costs come later.</div>
+      <div id="daSchedB"></div>
+    </div>
+  </template>
+
   <!-- ===================== TAKEOFFS ===================== -->
   <template id="takeoffs-panel">
+    <div class="section">
+      <h3>RSMeans square-foot estimate</h3>
+      <label class="dropzone" id="rsDrop" style="margin-top:0">
+        <input type="file" id="rsFile" accept="application/pdf" hidden>
+        <b>Drag and drop the RSMeans square-foot estimate PDF here</b> or click to browse
+        <small>The app reads the cost per SF, the total, and the cost of each system (plumbing, HVAC, electrical…)</small>
+      </label>
+      <div id="rsModel"></div>
+    </div>
+
     <div class="section">
       <h3>Add a line item</h3>
       <div class="srcseg" id="toSource">
@@ -709,7 +788,7 @@
         <div class="field"><label for="toBasis">Basis to subtract from</label><select id="toBasis"></select></div>
         <div class="field"><label for="toCategory">Category</label><select id="toCategory"></select></div>
         <div class="field wide"><label>Life</label>
-          <div class="lifeseg" id="toLife"><button type="button" data-life="5">5 yr</button><button type="button" data-life="7">7 yr</button><button type="button" data-life="15">15 yr</button></div>
+          <div class="lifeseg" id="toLife"><button type="button" data-life="5">5 yr</button><button type="button" data-life="7">7 yr</button><button type="button" data-life="15">15 yr</button><button type="button" data-life="0" class="hidden" id="toLifeBldg" title="Structural actual costs (roof, windows, HVAC…) that stay with the building">Building</button></div>
         </div>
       </div>
 
@@ -731,7 +810,7 @@
       ["Takeoffs", "Line items reclassified out of each basis, estimated from RS Means or from actual costs."],
       ["Exterior", "Measure site work on the plan: areas, lengths, counts, and walls. Results flow into Takeoffs as 15-year property."],
       ["Electrical", "Pin each breaker on the panel photos by amps and life to find the share of electrical that's 5, 7, 15-year, or building."],
-      ["Depr Adj", "Depreciation adjustments and catch-up."],
+      ["Depr Adj", "Reconciles the found costs to the basis: compares what's left to estimate with what RSMeans says the building should cost, and scales the estimated lines to fit."],
       ["Unit Cost Detail", "Unit costs with location adjustments."],
       ["Indirect Costs", "Soft costs allocated across components."],
       ["Depreciation Report", "MACRS schedules by asset class."],
@@ -741,7 +820,7 @@
     // ---------- Tabs ----------
     const nav = document.getElementById("tabs");
     const main = document.getElementById("panels");
-    const templates = { "Overview": "overview-combined", "Takeoffs": "takeoffs-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
+    const templates = { "Overview": "overview-combined", "Takeoffs": "takeoffs-panel", "Depr Adj": "depadj-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
 
     tabs.forEach(([name, desc], i) => {
       const btn = document.createElement("button");
@@ -798,6 +877,7 @@
       return isFinite(n) ? n : null;
     }
     const money = n => n === null || n === undefined ? "—" : "$" + Math.round(n).toLocaleString();
+    const lifeLabel = l => l === 0 ? "Building" : `${l}-year`;
     // Accepts 03/15/2026, 3-15-26, 2026-03-15, March 15, 2026 -> "2026-03-15"
     function toISODate(v) {
       if (!v) return "";
@@ -1536,6 +1616,9 @@
       $("toRsFields").classList.toggle("hidden", form.source !== "rs");
       $("toActualFields").classList.toggle("hidden", form.source !== "actual");
       $("toQtyField").classList.toggle("hidden", form.source !== "rs");
+      // Only actual costs can be structural (stay with the building)
+      $("toLifeBldg").classList.toggle("hidden", form.source !== "actual");
+      if (form.source !== "actual" && form.life === 0) setLife(null);
       updatePreview();
       (form.source === "rs" ? $("toSearch") : $("toActName")).focus();
     });
@@ -1543,7 +1626,7 @@
     // Life buttons
     function setLife(life) {
       form.life = life;
-      $("toLife").querySelectorAll("button").forEach(x => x.classList.toggle("on", +x.dataset.life === life));
+      $("toLife").querySelectorAll("button").forEach(x => x.classList.toggle("on", life !== null && +x.dataset.life === life));
       updatePreview();
     }
     $("toLife").querySelectorAll("button").forEach(b => b.onclick = () => setLife(+b.dataset.life));
@@ -1620,7 +1703,7 @@
     }
     function updatePreview() {
       const t = formTotal();
-      $("toPreview").innerHTML = t === null ? "" : `Line total <b>${money2(t)}</b>${form.life ? ` · ${form.life}-year` : ""}`;
+      $("toPreview").innerHTML = t === null ? "" : `Line total <b>${money2(t)}</b>${form.life !== null ? ` · ${lifeLabel(form.life)}` : ""}`;
     }
     ["toQty", "toActCost"].forEach(id => $(id).addEventListener("input", updatePreview));
 
@@ -1640,7 +1723,7 @@
       if (!rs && !actualName) { toast("Name the item."); return $("toActName").focus(); }
       if (!rs && (actualCost === null || actualCost <= 0)) { toast("Enter the actual cost."); return $("toActCost").focus(); }
       if (!basisId) { toast(bases.length ? "Pick the basis this comes out of." : "Add a basis on the Overview tab first."); return $("toBasis").focus(); }
-      if (!form.life) { toast("Pick a life: 5, 7 or 15 years."); return; }
+      if (form.life === null) { toast(rs ? "Pick a life: 5, 7 or 15 years." : "Pick a life: 5, 7, 15 years, or Building."); return; }
       if (!category) { toast("Pick a category."); return $("toCategory").focus(); }
 
       takeoffs.push(rs
@@ -1665,7 +1748,7 @@
         : `<option value="">No bases yet. Add one on the Overview tab</option>`;
       if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
 
-      const lives = [5, 7, 15];
+      const lives = [5, 7, 15, 0];
       const sum = list => list.reduce((s, t) => s + t.total, 0);
       const grand = sum(takeoffs);
 
@@ -1685,12 +1768,12 @@
             lives.filter(l => items.some(t => t.life === l)).map(l => {
               const li = items.filter(t => t.life === l), lTot = sum(li);
               const cats = [...new Set(li.map(t => t.category))].sort((a, b) => sum(li.filter(t => t.category === b)) - sum(li.filter(t => t.category === a)));
-              return `<tr class="lvl-life"><td>${l}-year</td><td class="n">${li.length}</td><td class="n">${money(lTot)}</td><td class="n">${pct(lTot, dep)}</td></tr>` +
+              return `<tr class="lvl-life"><td>${lifeLabel(l)}</td><td class="n">${li.length}</td><td class="n">${money(lTot)}</td><td class="n">${pct(lTot, dep)}</td></tr>` +
                 cats.map(c => { const ci = li.filter(t => t.category === c), cTot = sum(ci);
                   return `<tr class="lvl-cat"><td>${esc(c)}</td><td class="n">${ci.length}</td><td class="n">${money(cTot)}</td><td class="n">${pct(cTot, dep)}</td></tr>`; }).join("");
             }).join("");
         }).join("")}
-        <tr class="grand"><td>All bases${lives.map(l => { const v = sum(takeoffs.filter(t => t.life === l)); return v ? ` · ${l}-yr ${money(v)}` : ""; }).join("")}</td>
+        <tr class="grand"><td>All bases${lives.map(l => { const v = sum(takeoffs.filter(t => t.life === l)); return v ? ` · ${l ? l + "-yr" : "Building"} ${money(v)}` : ""; }).join("")}</td>
           <td class="n">${takeoffs.length}</td><td class="n">${money(grand)}</td><td></td></tr>
         </tbody></table>` : `<div style="color:#9ca3af;font-size:13px">Totals show here once items are added.</div>`;
 
@@ -1701,7 +1784,7 @@
             <td>${esc(t.name)}${t.csi ? `<br><span class="csi">CSI ${t.csi}</span>` : ""}</td>
             <td><span class="src-tag ${t.source === "actual" ? "actual" : ""}">${t.source === "actual" ? "Actual cost" : t.source === "exterior" ? "Exterior" : t.source === "electrical" ? "Electrical" : "RS Means"}</span></td>
             <td>${esc(t.category)}</td>
-            <td><select data-life ${t.source === "electrical" ? "disabled title='Set by the pins on the Electrical tab'" : ""}>${lives.map(l => `<option value="${l}" ${t.life === l ? "selected" : ""}>${l} yr</option>`).join("")}</select></td>
+            <td><select data-life ${t.source === "electrical" ? "disabled title='Set by the pins on the Electrical tab'" : ""}>${lives.filter(l => l || t.source === "actual").map(l => `<option value="${l}" ${t.life === l ? "selected" : ""}>${l ? l + " yr" : "Building"}</option>`).join("")}</select></td>
             <td class="n">${t.qty !== null ? `${(+t.qty.toFixed(2)).toLocaleString()} <span class="csi">${esc(unitLabel(t.unit))}</span>` : "—"}</td>
             <td class="n">${t.unitCost !== null ? money2(t.unitCost) : "—"}</td>
             <td class="n"><b>${money2(t.total)}</b></td>
@@ -2420,6 +2503,216 @@
     window.addEventListener("resize", () => { if (elPhoto && document.querySelector(".panel.active #elWrap")) elRenderPhoto(); });
     elRenderPickers(); elRenderResult();
 
+
+    // ---------- RSMeans square-foot estimate (read from the PDF) ----------
+    let rsModel = null;   // { file, buildingType, location, stories, release, sf, costPerSF, total, systems: [{code, name, costPerSF, cost, pct}] }
+    const rsDrop = $("rsDrop"), rsFile = $("rsFile");
+    rsFile.addEventListener("change", () => { if (rsFile.files[0]) rsRead(rsFile.files[0]); rsFile.value = ""; });
+    ["dragenter", "dragover"].forEach(ev => rsDrop.addEventListener(ev, e => { e.preventDefault(); rsDrop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach(ev => rsDrop.addEventListener(ev, e => { e.preventDefault(); rsDrop.classList.remove("over"); }));
+    rsDrop.addEventListener("drop", e => { const f = [...e.dataTransfer.files].find(f => /\.pdf$/i.test(f.name) || f.type === "application/pdf"); if (f) rsRead(f); else toast("Drop the RSMeans estimate as a PDF."); });
+
+    // Text of each page as lines (pieces on the same baseline joined left to right)
+    async function pdfLines(pdf) {
+      const lines = [];
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        const tc = await page.getTextContent();
+        const rows = [];
+        for (const it of tc.items) {
+          if (!it.str || !it.str.trim()) continue;
+          const y = it.transform[5], x = it.transform[4];
+          let row = rows.find(r => Math.abs(r.y - y) < 2.5);
+          if (!row) rows.push(row = { y, parts: [] });
+          row.parts.push({ x, s: it.str });
+        }
+        rows.sort((a, b) => b.y - a.y).forEach(r => lines.push({ page: n, text: r.parts.sort((a, b) => a.x - b.x).map(p => p.s).join(" ").replace(/\s+/g, " ").trim() }));
+      }
+      return lines;
+    }
+    const nnum = s => s == null ? null : parseFloat(String(s).replace(/[$,\s]/g, ""));
+
+    // Pulls the model figures and the system breakdown out of the estimate's text
+    function rsParse(lines) {
+      const m = { buildingType: "", location: "", stories: null, release: "", sf: null, costPerSF: null, total: null, systems: [], found: {} };
+      const take = (key, re, fn) => { if (m.found[key]) return; for (const l of lines) { const r = l.text.match(re); if (r) { m[key] = fn(r); m.found[key] = l; return; } } };
+      take("costPerSF", /cost\s+per\s+(?:square\s+foot|s\.?\s?f\.?)\s*[:\-]?\s*\$?\s*([\d,]+\.\d+)/i, r => nnum(r[1]));
+      take("total", /total\s+building\s+cost\s*[:\-]?\s*\$?\s*([\d,]+(?:\.\d+)?)/i, r => nnum(r[1]));
+      take("sf", /(?:gross\s+)?(?:floor\s+area|building\s+area|square\s+feet)\s*(?:\((?:s\.?f\.?|sf)\))?\s*[:\-]?\s*([\d,]{3,})/i, r => nnum(r[1]));
+      take("buildingType", /(?:building\s+type|model)\s*[:\-]\s*(.+)/i, r => r[1].trim());
+      take("location", /location\s*[:\-]\s*(.+?)(?:\s{2,}|\s+stories\b|$)/i, r => r[1].trim());
+      take("stories", /stories\s*[:\-]?\s*(\d+)/i, r => +r[1]);
+      take("release", /(?:data\s+)?release\s*[:\-]\s*(.+?)(?:\s{2,}|$)/i, r => r[1].trim());
+      if (!m.costPerSF && m.total && m.sf) m.costPerSF = m.total / m.sf;
+      // System lines: a UNIFORMAT code, a name, then cost per SF and cost (and maybe a %)
+      const sysRe = /^([A-G]\d{0,4})\s+([A-Za-z][A-Za-z ,&/()\-]*?)\s+\$?([\d,]*\.\d{2})\s+\$?([\d,]+(?:\.\d+)?)(?:\s+([\d.]+)\s*%)?\s*$/;
+      const feeRe = /^((?:general\s+)?contractor\s+fees.*?|architect(?:ural)?\s+fees.*?)\s+\$?([\d,]*\.\d{2})\s+\$?([\d,]+(?:\.\d+)?)(?:\s+([\d.]+)\s*%)?\s*$/i;
+      for (const l of lines) {
+        let r = l.text.match(sysRe);
+        if (r) { m.systems.push({ code: r[1], name: r[2].trim(), costPerSF: nnum(r[3]), cost: nnum(r[4]), pct: r[5] ? +r[5] : null, page: l.page }); continue; }
+        r = l.text.match(feeRe);
+        if (r) m.systems.push({ code: "", name: r[1].trim(), costPerSF: nnum(r[2]), cost: nnum(r[3]), pct: r[4] ? +r[4] : null, page: l.page });
+      }
+      return m;
+    }
+
+    async function rsRead(file) {
+      if (!window.pdfjsLib) { toast("PDF viewer didn't load. Refresh and try again."); return; }
+      try {
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+        const m = rsParse(await pdfLines(pdf));
+        pdf.destroy();
+        if (!m.costPerSF) { toast("Couldn't find the cost per square foot in that PDF. Is it an RSMeans square-foot estimate?"); return; }
+        rsModel = { file: file.name, ...m };
+        renderRsModel(); renderDepAdj(); updateChrome();
+      } catch (e) { console.error(e); toast(`Couldn't read ${file.name}.`); }
+    }
+
+    function renderRsModel() {
+      const el = $("rsModel");
+      $("rsDrop").classList.toggle("hidden", !!rsModel);
+      if (!rsModel) { el.innerHTML = ""; return; }
+      const m = rsModel;
+      el.innerHTML = `<div class="rs-card">
+        <div class="rs-file">📄 ${esc(m.file)} <button title="Remove and upload another">×</button></div>
+        <div class="rs-head"><span class="big">${money2(m.costPerSF)} / SF</span>
+          <span>Total <b>${m.total ? money2(m.total) : "—"}</b></span>
+          <span>${m.sf ? `${fmt(m.sf)} SF in the model` : ""}</span>
+          <span>${esc([m.buildingType, m.location, m.stories ? m.stories + " story" : "", m.release].filter(Boolean).join(" · "))}</span></div>
+        ${m.systems.length ? `<table class="t"><thead><tr><th>System</th><th class="n">$ / SF</th><th class="n">Cost</th><th class="n">% of total</th></tr></thead><tbody>
+          ${m.systems.map(x => `<tr><td>${x.code ? `<span class="csi">${esc(x.code)}</span> ` : ""}${esc(x.name)}</td><td class="n">${money2(x.costPerSF)}</td><td class="n">${money(x.cost)}</td>
+            <td class="n">${x.pct !== null ? x.pct.toFixed(1) + "%" : (m.total ? (x.cost / m.total * 100).toFixed(1) + "%" : "—")}</td></tr>`).join("")}
+        </tbody></table>` : `<div class="pending">No system breakdown found in this PDF.</div>`}</div>`;
+      el.querySelector(".rs-file button").onclick = () => { rsModel = null; renderRsModel(); renderDepAdj(); updateChrome(); };
+    }
+
+    // ---------- Depr Adj: reconcile the found costs to the basis ----------
+    let capChoice = "allow";       // when the factor is over 100% and segregated goes past 40%
+    const LOCATION_FACTOR = 1;     // City Cost Index: to be added
+    $("daReconcile").addEventListener("input", () => { renderDepAdj(); updateChrome(); });
+
+    function depAdjCalc() {
+      const dep = bases.reduce((s, b) => s + (basisDepreciable(b) || 0), 0);
+      const sum = list => list.reduce((s, t) => s + t.total, 0);
+      const actual = takeoffs.filter(t => t.source === "actual");
+      const actualShort = sum(actual.filter(t => t.life > 0));
+      const actualStruct = sum(actual.filter(t => t.life === 0));
+      const estimated = takeoffs.filter(t => t.source !== "actual");
+      const estRaw = sum(estimated);
+      const remainder = dep - actualShort - actualStruct;
+      const sf = num($("totalSqft").value);
+      const rsPSF = rsModel ? rsModel.costPerSF : null;
+      const reconcile = (num($("daReconcile").value) ?? 100) / 100;
+      const missing = [];
+      if (!dep) missing.push("a basis on the <b>Overview</b> tab");
+      if (!rsPSF) missing.push("the RSMeans estimate PDF on the <b>Takeoffs</b> tab");
+      if (!sf) missing.push("the property's <b>Total sq ft</b> on the Overview tab");
+      const r = { dep, actualShort, actualStruct, estRaw, remainder, sf, rsPSF, reconcile, location: LOCATION_FACTOR, missing, ok: !missing.length, estimated, actual };
+      if (!r.ok) return r;
+      r.rsCost = sf * rsPSF;
+      r.adjRS = r.rsCost * LOCATION_FACTOR * reconcile;
+      r.factorRaw = r.adjRS > 0 ? remainder / r.adjRS : 0;
+      const segAt = f => (actualShort + estRaw * LOCATION_FACTOR * f) / dep;
+      r.segAtRaw = segAt(r.factorRaw);
+      r.needsChoice = r.factorRaw > 1 && r.segAtRaw > 0.40;
+      r.factor = r.needsChoice && capChoice === "cap" ? 1 : r.factorRaw;
+      r.lineFactor = LOCATION_FACTOR * r.factor;
+      r.estAdj = estRaw * r.lineFactor;
+      r.segregated = actualShort + r.estAdj;
+      r.segPct = r.segregated / dep;
+      r.buildingResidual = remainder - r.estAdj;
+      r.building = r.buildingResidual + actualStruct;
+      return r;
+    }
+
+    function renderDepAdj() {
+      const r = depAdjCalc();
+      const pctS = v => (v * 100).toFixed(1) + "%";
+      $("daMissing").innerHTML = r.ok ? "" : `<div class="card" style="text-align:left"><b>Needed to work out the adjustment</b>Add ${r.missing.join(", ")}.</div>`;
+
+      $("daRecon").innerHTML = `<table class="calc">
+        <tr><td></td><td>Depreciable basis <span class="sub">All bases, land removed</span></td><td class="n">${money(r.dep)}</td></tr>
+        <tr><td class="op">−</td><td>Actual short-life costs <span class="sub">Actual-cost items on 5, 7 or 15-year</span></td><td class="n">${money(r.actualShort)}</td></tr>
+        <tr><td class="op">−</td><td>Actual structural costs <span class="sub">Actual-cost items marked Building</span></td><td class="n">${money(r.actualStruct)}</td></tr>
+        <tr class="res"><td class="op">=</td><td>Left to estimate</td><td class="n">${money(r.remainder)}</td></tr></table>`;
+
+      $("daModel").innerHTML = `<table class="calc">
+        <tr><td></td><td>Property size <span class="sub">Total sq ft on Overview</span></td><td class="n">${r.sf ? fmt(r.sf) + " SF" : "—"}</td></tr>
+        <tr><td class="op">×</td><td>RSMeans cost per SF <span class="sub">${rsModel ? esc(rsModel.file) : "From the estimate on Takeoffs"}</span></td><td class="n">${r.rsPSF ? money2(r.rsPSF) : "—"}</td></tr>
+        <tr><td class="op">×</td><td>Location adjustment <span class="sub">City Cost Index</span></td><td class="n pending">100% · to come</td></tr>
+        <tr><td class="op">×</td><td>Reconcile adjustment</td><td class="n">${pctS(r.reconcile)}</td></tr>
+        <tr class="res"><td class="op">=</td><td>Adjusted RSMeans cost</td><td class="n">${r.ok ? money(r.adjRS) : "—"}</td></tr></table>`;
+
+      if (!r.ok) {
+        $("daFactor").innerHTML = `<div class="pending">Shows once the items above are in.</div>`;
+        $("daCap").classList.add("hidden"); $("daResult").innerHTML = ""; renderSchedB(r); return;
+      }
+      $("daFactor").innerHTML = `<div class="da-big">
+          <div class="pct">${pctS(r.factor)}</div>
+          <div class="eq">Left to estimate <b>${money(r.remainder)}</b><br>÷ Adjusted RSMeans cost <b>${money(r.adjRS)}</b>
+            ${r.factor !== r.factorRaw ? `<br><b>Capped at 100%</b> (calculated ${pctS(r.factorRaw)})` : ""}</div>
+          <div class="da-psf"><div><span>Left to estimate per SF</span><b>${money2(r.remainder / r.sf)}</b></div>
+            <div><span>RSMeans per SF (adjusted)</span><b>${money2(r.adjRS / r.sf)}</b></div></div>
+        </div>
+        <div style="margin-top:12px;font-size:13px;color:var(--ink2)">Each estimated line is multiplied by <b>${pctS(r.lineFactor)}</b>.
+          ${r.factor < 1 ? "The property cost less to build than the RSMeans model, so estimated costs come down." : r.factor > 1 ? "The property cost more to build than the RSMeans model, so estimated costs go up." : r.factorRaw > 1 ? "The property cost more than the RSMeans model, but the factor is capped, so estimated costs stay as RSMeans prices them." : ""}</div>`;
+
+      const cap = $("daCap");
+      cap.classList.toggle("hidden", !r.needsChoice);
+      if (r.needsChoice) {
+        cap.innerHTML = `<div class="da-warn">At ${pctS(r.factorRaw)}, segregated costs would be <b>${pctS(r.segAtRaw)}</b> of the depreciable basis, above 40%.
+          <div class="da-choice">
+            <button data-c="allow" class="${capChoice === "allow" ? "on" : ""}">Allow ${pctS(r.factorRaw)}<small>Segregated ${pctS(r.segAtRaw)}</small></button>
+            <button data-c="cap" class="${capChoice === "cap" ? "on" : ""}">Cap at 100%<small>Segregated ${pctS((r.actualShort + r.estRaw * LOCATION_FACTOR) / r.dep)}</small></button>
+          </div></div>`;
+        cap.querySelectorAll("button").forEach(b => b.onclick = () => { capChoice = b.dataset.c; renderDepAdj(); updateChrome(); });
+      }
+
+      const parts = [
+        { label: "Actual short-life", v: r.actualShort, c: "#a855f7" },
+        { label: "Estimated short-life (adjusted)", v: r.estAdj, c: "#22c55e" },
+        { label: "Building", v: Math.max(0, r.building), c: "#64748b" }
+      ];
+      $("daResult").innerHTML = `
+        <div class="da-split">${parts.filter(x => x.v > 0).map(x => `<div style="width:${x.v / r.dep * 100}%;background:${x.c}" title="${x.label}">${x.v / r.dep > .08 ? pctS(x.v / r.dep) : ""}</div>`).join("")}</div>
+        <table class="calc">
+          ${parts.map(x => `<tr><td class="op"><span class="dot" style="background:${x.c};margin:0"></span></td><td>${x.label}</td><td class="n">${money(x.v)}</td><td class="n" style="width:80px">${pctS(x.v / r.dep)}</td></tr>`).join("")}
+          <tr class="res"><td></td><td>Segregated (5, 7 and 15-year)</td><td class="n">${money(r.segregated)}</td><td class="n">${pctS(r.segPct)}</td></tr>
+        </table>
+        ${r.buildingResidual < 0 ? `<div class="da-warn"><b>The adjusted estimates are more than what's left to estimate</b> by ${money(-r.buildingResidual)}. Check the takeoffs or the RSMeans model.</div>` : ""}`;
+      renderSchedB(r);
+    }
+
+    function renderSchedB(r) {
+      const rows = [...r.estimated, ...r.actual];
+      if (!rows.length) { $("daSchedB").innerHTML = `<div class="pending">Add line items on Takeoffs or Exterior.</div>`; return; }
+      const f = r.ok ? r.lineFactor : null;
+      let tot = 0, totDirect = 0;
+      $("daSchedB").innerHTML = `<table class="t"><thead><tr><th>Description</th><th>Type</th><th class="n">Qty</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Total</th><th class="n">Adj factor</th><th class="n">Direct</th><th>Life</th></tr></thead><tbody>
+        ${rows.map(t => {
+          const isAct = t.source === "actual";
+          const direct = isAct ? t.total : (f === null ? null : t.total * f);
+          tot += t.total; totDirect += direct || 0;
+          return `<tr><td>${esc(t.name)}${t.csi ? `<br><span class="csi">CSI ${t.csi}</span>` : ""}</td>
+            <td><span class="src-tag ${isAct ? "actual" : ""}">${isAct ? "Actual" : "Estimated"}</span></td>
+            <td class="n">${t.qty !== null ? (+t.qty.toFixed(2)).toLocaleString() : ""}</td><td>${t.unit ? esc(unitLabel(t.unit)) : ""}</td>
+            <td class="n">${t.unitCost !== null ? money2(t.unitCost) : ""}</td>
+            <td class="n">${isAct ? "" : money2(t.total)}</td>
+            <td class="n">${isAct ? "" : f === null ? "—" : f.toFixed(3)}</td>
+            <td class="n"><b>${direct === null ? "—" : money2(direct)}</b></td>
+            <td>${lifeLabel(t.life)}</td></tr>`;
+        }).join("")}
+        <tr class="total"><td>Total</td><td></td><td></td><td></td><td></td><td class="n">${money2(r.estRaw)}</td><td></td><td class="n">${r.ok ? money2(totDirect) : "—"}</td><td></td></tr>
+      </tbody></table>`;
+    }
+
+    // Re-work the adjustment whenever takeoffs, bases or the size change
+    const _renderTakeoffsDA = renderTakeoffs;
+    renderTakeoffs = function () { _renderTakeoffsDA(); renderDepAdj(); };
+    $("totalSqft").addEventListener("input", renderDepAdj);
+    $("totalSqft").addEventListener("change", renderDepAdj);
+    renderRsModel(); renderDepAdj();
+
     // ---------- Study summary bar and step checkmarks ----------
     function basisDepreciable(b) { return b.kind === KINDS[0] ? depreciable(b) : num(b.amount); }
     function updateChrome() {
@@ -2427,7 +2720,8 @@
       const addr = $("address").value.trim();
       const owner = $("taxpayerEntity").value.trim();
       const dep = bases.reduce((s, b) => s + (basisDepreciable(b) || 0), 0);
-      const recl = takeoffs.reduce((s, t) => s + t.total, 0);
+      const da = typeof depAdjCalc === "function" ? depAdjCalc() : null;
+      const recl = da && da.ok ? da.segregated : takeoffs.filter(t => t.life > 0).reduce((s, t) => s + t.total, 0);
       const bonusSet = [...new Set(bases.map(b => { const o = num(b.bonusOverride); return o !== null ? o : bonusFor(b).pct; }).filter(v => v !== null && v !== undefined))];
       $("studyBar").innerHTML = `
         <div class="who"><b>${esc(studyNo || "New study")}</b>${esc([addr, owner].filter(Boolean).join(" · "))}</div>
