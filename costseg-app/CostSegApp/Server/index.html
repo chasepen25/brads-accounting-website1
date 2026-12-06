@@ -361,6 +361,22 @@
     input.sfin, input.pctin { width: 80px !important; text-align: right; padding: 4px 6px !important; font: inherit; font-size: 13px; border: 1px solid var(--line2); border-radius: 5px; background: var(--paper); color: var(--ink); }
     .ind-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
     .ind-stats { display: flex; gap: 22px; }
+    svg.sankey { width: 100%; height: auto; display: block; }
+    svg.sankey .sk-l { font-size: 12.5px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+    svg.sankey .sk-v { font-size: 11.5px; fill: var(--ink2); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+    .rv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+    .rv-sum { font-weight: 700; font-size: 15px; margin-bottom: 8px; color: var(--warn, #f59e0b); } .rv-sum.good { color: #22c55e; }
+    ul.rv-checks { list-style: none; padding: 0; margin: 0; font-size: 13.5px; }
+    ul.rv-checks li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+    ul.rv-checks li span { width: 18px; text-align: center; font-weight: 700; flex-shrink: 0; }
+    ul.rv-checks li.ok span { color: #22c55e; } ul.rv-checks li.warn span { color: #f59e0b; } ul.rv-checks li.no { color: var(--ink2); } ul.rv-checks li.no span { color: var(--muted); }
+    .rv-cover img { max-width: 100%; max-height: 240px; border-radius: 8px; display: block; margin-bottom: 8px; }
+    #sigPad { width: 100%; height: 150px; background: #fff; border: 1px dashed var(--line2); border-radius: 8px; touch-action: none; cursor: crosshair; }
+    .sig-saved { display: flex; gap: 14px; align-items: center; }
+    .sig-saved img { width: 220px; background: #fff; border-radius: 6px; border: 1px solid var(--line); }
+    .sig-saved div { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink2); align-items: flex-start; }
+    .rv-gen { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .btn.big { font-size: 16px; padding: 12px 22px; }
     .dr-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
     .dr-stats div { background: var(--tint2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; min-width: 200px; display: flex; flex-direction: column; }
     .dr-stats span { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
@@ -826,6 +842,28 @@
     <div class="section"><h3>Before and after the study</h3><div class="hint">How the property was being depreciated, against how it's depreciated once reclassified. The difference through last year is the §481(a) catch-up.</div><div id="drCompare"></div></div>
   </template>
 
+  <!-- ===================== REVIEW & DELIVER ===================== -->
+  <template id="review-panel">
+    <div class="section"><h3>Schedule 1 · Depreciable basis</h3><div class="hint">The first step of the study: the purchase price, less the land, is what gets depreciated.</div><div id="rvSched1"></div></div>
+    <div class="section"><h3>Where every dollar goes</h3><div class="hint">Purchase price, less land, into hard and indirect costs, then into each life.</div><div id="rvFlow"></div></div>
+    <div class="rv-grid">
+      <div class="section"><h3>Final checks</h3>
+        <div class="da-inline" style="margin:-4px 0 12px"><label for="quotedPct">Segregated % quoted to the client</label><input id="quotedPct" class="money" inputmode="decimal" style="width:70px"> %</div>
+        <div id="rvChecks"></div></div>
+      <div>
+        <div class="section"><h3>Cover photo</h3><div class="hint">Shown on the front of the client report.</div>
+          <div class="dropzone" id="rvCoverDrop"><b>Drop a photo here</b> or click to browse</div><input type="file" id="rvCoverFile" accept="image/*" class="hidden">
+          <div id="rvCover"></div></div>
+        <div class="section"><h3>Signature</h3><div class="hint">Sign once. It's saved in this browser and placed on the certification of every report.</div>
+          <div id="sigSaved"></div>
+          <div id="sigWrap"><canvas id="sigPad" width="1040" height="300"></canvas>
+            <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="sigClear">Clear</button><button class="btn primary" id="sigSave">Save signature</button></div></div></div>
+      </div>
+    </div>
+    <div class="section rv-gen"><div><h3 style="margin:0">Client report</h3><div class="hint" style="margin:6px 0 0">Builds the full report from this study: summary, narrative, schedules 1–4, procedures, assumptions, certification and exhibits.</div></div>
+      <button class="btn primary big" id="rvGenerate">Generate report</button></div>
+  </template>
+
   <!-- ===================== UNIT COST DETAIL ===================== -->
   <template id="ucd-panel">
     <div class="section">
@@ -900,13 +938,13 @@
       ["Unit Cost Detail", "Schedule 2: every line, with its adjustment factor, direct cost, indirect cost, and total."],
       ["Indirect Costs", "Schedule 3: soft costs (fees, permits, overhead and profit) taken out of the basis and spread over every line."],
       ["Depreciation Report", "Schedule 4: every asset by life and category, with its MACRS method, bonus and this year's deduction, plus the before-and-after and §481(a) catch-up."],
-      ["Review & Deliver", "Final checks and client deliverables."]
+      ["Review & Deliver", "Schedule 1, where every dollar goes, final checks, and the client report."]
     ];
 
     // ---------- Tabs ----------
     const nav = document.getElementById("tabs");
     const main = document.getElementById("panels");
-    const templates = { "Overview": "overview-combined", "Takeoffs": "takeoffs-panel", "Depr Adj": "depadj-panel", "Unit Cost Detail": "ucd-panel", "Indirect Costs": "indirect-panel", "Depreciation Report": "depr-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
+    const templates = { "Overview": "overview-combined", "Takeoffs": "takeoffs-panel", "Depr Adj": "depadj-panel", "Unit Cost Detail": "ucd-panel", "Indirect Costs": "indirect-panel", "Depreciation Report": "depr-panel", "Review & Deliver": "review-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
 
     tabs.forEach(([name, desc], i) => {
       const btn = document.createElement("button");
@@ -2970,6 +3008,7 @@
         </table>
         ${r.structureRemainder < 0 ? `<div class="da-warn"><b>The lines add up to more than the hard costs</b> by ${money(-r.structureRemainder)}. Check the takeoffs or the RSMeans model.</div>` : ""}`;
       renderUCD(r); renderIndirect(r); renderDepr(r);
+      if (document.querySelector(".panel.active #rvFlow")) renderReview();
     }
 
     // ---------- Unit Cost Detail (Schedule 2) ----------
@@ -3291,6 +3330,152 @@
     updateChrome();
     show(0);
 
+    // ---------- Review & Deliver ----------
+    let coverPhoto = null;   // { id, name, file, url }
+    let sigData = null;      // saved signature (PNG data URL), kept across studies
+    const LIFE_COLORS = { 5: "#3b82f6", 7: "#a855f7", 15: "#22c55e", 0: "#64748b" };
+
+    function schedule1() {
+      return bases.map(b => {
+        const amt = num(b.amount) || 0, isAcq = b.kind === KINDS[0];
+        const land = isAcq && b.subtractLand ? (landAmount(b) || 0) : 0;
+        return { b, name: b.name, kind: b.kind, amount: amt, land, dep: basisDepreciable(b) || 0, isAcq };
+      });
+    }
+
+    // Purchase price → land / depreciable basis → hard / indirect → 5, 7, 15-year and building
+    function sankeySVG(r) {
+      const s1 = schedule1();
+      const price = s1.filter(x => x.isAcq).reduce((s, x) => s + x.amount, 0);
+      const impr = s1.filter(x => !x.isAcq).reduce((s, x) => s + x.amount, 0);
+      const land = s1.reduce((s, x) => s + x.land, 0);
+      const D = r.dep;
+      if (!D) return `<div class="pending">Add a basis on the Overview tab to see the flow.</div>`;
+      const nodes = [], links = [];
+      const N = (id, col, label, v, color) => { if (v > 0.5) nodes.push({ id, col, label, v, color }); };
+      N("price", 0, "Purchase price", price, "#475569"); N("impr", 0, "Improvements", impr, "#475569");
+      N("land", 1, "Land (not depreciated)", land, "#b45309"); N("basis", 1, "Depreciable basis", D, "#0ea5e9");
+      const L = (a, b, v) => { if (v > 0.5 && nodes.find(n => n.id === a) && nodes.find(n => n.id === b)) links.push({ a, b, v }); };
+      L("price", "land", land); L("price", "basis", price - land); L("impr", "basis", impr);
+      if (r.ok) {
+        N("hard", 2, "Hard costs", r.hard, "#0284c7"); N("ind", 2, "Indirect costs", r.ind.pool, "#d97706");
+        L("basis", "hard", r.hard); L("basis", "ind", r.ind.pool);
+        [5, 7, 15, 0].forEach(l => {
+          const rows = r.lines.filter(x => x.life === l);
+          const dir = rows.reduce((s, x) => s + (x.direct || 0), 0), ind = rows.reduce((s, x) => s + (x.indirect || 0), 0);
+          N("L" + l, 3, lifeLabel(l), dir + ind, LIFE_COLORS[l]);
+          L("hard", "L" + l, dir); L("ind", "L" + l, ind);
+        });
+      }
+      const cols = r.ok ? 4 : 2, W = 940, H = 360, nodeW = 14, gap = 16, padL = 10, padR = 190;
+      const colX = c => padL + c * ((W - padL - padR - nodeW) / (cols - 1));
+      const colTot = c => nodes.filter(n => n.col === c).reduce((s, n) => s + n.v, 0);
+      const maxN = Math.max(...[...Array(cols).keys()].map(c => nodes.filter(n => n.col === c).length));
+      const k = (H - 20 - (maxN - 1) * gap) / Math.max(...[...Array(cols).keys()].map(colTot));
+      for (let c = 0; c < cols; c++) {
+        const ns = nodes.filter(n => n.col === c), h = colTot(c) * k + (ns.length - 1) * gap;
+        let y = (H - h) / 2;
+        ns.forEach(n => { n.x = colX(c); n.y = y; n.h = Math.max(2, n.v * k); n.out = n.y; n.in = n.y; y += n.h + gap; });
+      }
+      const byId = id => nodes.find(n => n.id === id);
+      const paths = links.map(l => {
+        const a = byId(l.a), b = byId(l.b), h = l.v * k;
+        const x0 = a.x + nodeW, x1 = b.x, y0 = a.out, y1 = b.in; a.out += h; b.in += h;
+        const xm = (x0 + x1) / 2;
+        return `<path d="M${x0},${y0} C${xm},${y0} ${xm},${y1} ${x1},${y1} L${x1},${y1 + h} C${xm},${y1 + h} ${xm},${y0 + h} ${x0},${y0 + h} Z" fill="${(b.col === 3 ? b : a).color}" fill-opacity=".28"><title>${esc(a.label)} → ${esc(b.label)}: ${money(l.v)}</title></path>`;
+      }).join("");
+      const rects = nodes.map(n => {
+        const lx = n.x + nodeW + 6, ly = n.y + n.h / 2;
+        return `<rect x="${n.x}" y="${n.y}" width="${nodeW}" height="${n.h}" rx="2" fill="${n.color}"/>
+          <text x="${lx}" y="${ly - 2}" class="sk-l">${esc(n.label)}</text><text x="${lx}" y="${ly + 13}" class="sk-v">${money(n.v)}${n.col === 3 ? ` · ${(n.v / D * 100).toFixed(1)}%` : ""}</text>`;
+      }).join("");
+      return `<svg class="sankey" viewBox="0 0 ${W} ${H}" role="img" aria-label="Where each dollar of the purchase goes">${paths}${rects}</svg>
+        ${r.ok ? "" : `<div class="hint" style="margin-top:6px">The rest of the flow shows once the depreciation adjustment can be worked out.</div>`}`;
+    }
+
+    function reviewChecks(r) {
+      const s1 = schedule1(), quoted = num($("quotedPct").value);
+      const tot = r.ok ? r.lines.reduce((s, l) => s + (l.tot || 0), 0) : null;
+      const C = (ok, text, warn) => ({ ok, text, warn });
+      return [
+        C(r.dep > 0, "Depreciable basis entered"),
+        C(s1.filter(x => x.isAcq).every(x => x.land > 0), "Land value removed from the purchase"),
+        C(bases.length && bases.every(b => b.acqDate && b.pisDate), "Acquisition and in-service dates on every basis"),
+        C(!!num($("totalSqft").value), "Building square footage"),
+        C(!!rsModel, "RSMeans square-foot estimate loaded"),
+        C(r.ok && Math.abs(tot - r.dep) < 1, r.ok ? `Schedule 2 ties to the basis (${money(tot)} vs ${money(r.dep)})` : "Schedule 2 ties to the basis"),
+        C(!r.ok || r.structureRemainder >= 0, "Line items don't exceed the hard costs"),
+        quoted === null ? C(false, "Quoted segregated % entered (above)", true)
+          : C(r.ok && r.segPct * 100 >= quoted, !r.ok ? "Segregated % meets the quote" : r.segPct * 100 >= quoted
+              ? `Segregated ${(r.segPct * 100).toFixed(1)}% meets the ${quoted}% quoted to the client` : `Segregated ${(r.segPct * 100).toFixed(1)}% is below the ${quoted}% quoted to the client`),
+        C(!r.ok || r.segPct <= 0.40, r.ok ? `Segregated ${(r.segPct * 100).toFixed(1)}% is at or under 40%` : "Segregated % at or under 40%", true),
+        C(!!$("taxpayerEntity").value.trim() && !!$("address").value.trim(), "Taxpayer and address"),
+        C(!!$("preparer").value.trim() && !!toISODate($("reportDate").value), "Preparer and report date"),
+        C(!!$("siteVisitType").value.trim() && !!toISODate($("visitDate").value), "Site visit type and date (for the inspection record)"),
+        C(!!sigData, "Signature saved for the certification"),
+        C(!!coverPhoto, "Cover photo", true)
+      ];
+    }
+
+    function renderReview() {
+      if (!$("rvSched1")) return;
+      const r = depAdjCalc(), s1 = schedule1();
+      const lotV = $("lotSize").value.trim();
+      $("rvSched1").innerHTML = s1.length ? `<table class="t"><thead><tr><th>Basis</th><th>Kind</th><th class="n">Purchase price / cost</th><th class="n">Less land</th><th class="n">Depreciable basis</th></tr></thead><tbody>
+        ${s1.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.kind)}</td><td class="n">${money(x.amount)}</td><td class="n">${x.land ? money(-x.land) : "—"}</td><td class="n">${money(x.dep)}</td></tr>`).join("")}
+        <tr class="total"><td colspan="2">Total</td><td class="n">${money(s1.reduce((s, x) => s + x.amount, 0))}</td><td class="n">${money(-s1.reduce((s, x) => s + x.land, 0))}</td><td class="n">${money(r.dep)}</td></tr></tbody></table>
+        <div class="note">Land${lotV ? ` (${esc(lotV)} ${esc($("lotSizeUnit").value.toLowerCase())})` : ""} isn't depreciable, so it's removed before anything is classified.${$("totalSqft").value ? ` Building: ${esc($("totalSqft").value)} SF.` : ""}</div>`
+        : `<div class="pending">Add a basis on the Overview tab.</div>`;
+      $("rvFlow").innerHTML = sankeySVG(r);
+      const checks = reviewChecks(r), bad = checks.filter(c => !c.ok && !c.warn).length;
+      $("rvChecks").innerHTML = `<div class="rv-sum ${bad ? "" : "good"}">${bad ? `${bad} item${bad > 1 ? "s" : ""} to finish` : "Ready to deliver"}</div>
+        <ul class="rv-checks">${checks.map(c => `<li class="${c.ok ? "ok" : c.warn ? "warn" : "no"}"><span>${c.ok ? "✓" : c.warn ? "!" : "○"}</span>${c.text}</li>`).join("")}</ul>`;
+      $("rvCover").innerHTML = coverPhoto ? `<div class="rv-cover"><img src="${coverPhoto.url}" alt=""><button class="btn" id="rvCoverDel">Remove</button></div>` : "";
+      $("rvCoverDrop").classList.toggle("hidden", !!coverPhoto);
+      if (coverPhoto) $("rvCoverDel").onclick = () => { coverPhoto = null; renderReview(); scheduleSave(); };
+      renderSig();
+    }
+    function setCover(f) {
+      if (!f || !/^image\//.test(f.type)) { toast("Drop a photo (JPG or PNG)."); return; }
+      coverPhoto = { id: nextId++, name: f.name, file: f, url: URL.createObjectURL(f) };
+      renderReview(); scheduleSave();
+    }
+    $("rvCoverDrop").onclick = () => $("rvCoverFile").click();
+    $("rvCoverFile").onchange = () => { setCover($("rvCoverFile").files[0]); $("rvCoverFile").value = ""; };
+    ["dragover", "dragenter"].forEach(ev => $("rvCoverDrop").addEventListener(ev, e => { e.preventDefault(); $("rvCoverDrop").classList.add("over"); }));
+    ["dragleave", "drop"].forEach(ev => $("rvCoverDrop").addEventListener(ev, () => $("rvCoverDrop").classList.remove("over")));
+    $("rvCoverDrop").addEventListener("drop", e => { e.preventDefault(); setCover(e.dataTransfer.files[0]); });
+    $("quotedPct").addEventListener("input", () => renderReview());
+
+    // Signature pad: draw once, saved in this browser for every report
+    const sigPad = $("sigPad"), sigCtx = sigPad.getContext("2d");
+    let sigDrawing = false, sigDirty = false;
+    function sigReset() {
+      sigCtx.setTransform(1, 0, 0, 1, 0, 0); sigCtx.clearRect(0, 0, sigPad.width, sigPad.height);
+      sigCtx.lineWidth = 3.2; sigCtx.lineCap = "round"; sigCtx.lineJoin = "round"; sigCtx.strokeStyle = "#0b1f4b"; sigDirty = false;
+    }
+    const sigPt = e => { const rc = sigPad.getBoundingClientRect(); return [(e.clientX - rc.left) * sigPad.width / rc.width, (e.clientY - rc.top) * sigPad.height / rc.height]; };
+    sigPad.addEventListener("pointerdown", e => { sigDrawing = true; sigDirty = true; sigPad.setPointerCapture(e.pointerId); const [x, y] = sigPt(e); sigCtx.beginPath(); sigCtx.moveTo(x, y); sigCtx.lineTo(x + .1, y + .1); sigCtx.stroke(); });
+    sigPad.addEventListener("pointermove", e => { if (!sigDrawing) return; const [x, y] = sigPt(e); sigCtx.lineTo(x, y); sigCtx.stroke(); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(ev => sigPad.addEventListener(ev, () => sigDrawing = false));
+    $("sigClear").onclick = sigReset;
+    $("sigSave").onclick = async () => {
+      if (!sigDirty) { toast("Sign in the box first."); return; }
+      sigData = sigPad.toDataURL("image/png");
+      try { await idb("kv", "readwrite", s => s.put(sigData, "signature")); } catch (e) { console.error(e); }
+      sigReset(); renderReview(); toast("Signature saved.");
+    };
+    function renderSig() {
+      $("sigSaved").innerHTML = sigData ? `<div class="sig-saved"><img src="${sigData}" alt="Saved signature"><div><b>Saved signature</b><span>Used on the certification of every report.</span>
+        <button class="btn" id="sigRedo">Remove</button></div></div>` : "";
+      $("sigWrap").classList.toggle("hidden", !!sigData);
+      if (sigData) $("sigRedo").onclick = async () => { sigData = null; try { await idb("kv", "readwrite", s => s.delete("signature")); } catch {} renderReview(); };
+    }
+    sigReset();
+    $("rvGenerate").onclick = () => typeof openReport === "function" ? openReport() : toast("The report builder is coming in the next update.");
+    const _showRv = show;
+    show = function (i) { _showRv(i); if (tabs[i] && tabs[i][0] === "Review & Deliver") renderReview(); };
+
     // ---------- Autosave (in this browser) ----------
     // Every change is saved a moment later: boxes, highlights, bases, takeoffs, exterior, electrical, dep adj,
     // plus the PDFs and photos themselves. Reopening the page picks up where you left off.
@@ -3298,7 +3483,7 @@
       "shortTermRental", "assetClass", "customAssetClass", "buildingLife", "totalSqft", "lotSize", "stories", "yearBuilt",
       "propertyDescription", "improvementDetails", "parcelNumber", "purchasePrice", "landValue", "acquisitionDate",
       "inServiceDate", "priorDepr", "workpaperNotes", "siteVisitType", "inspector", "visitDate", "elAmpCustom", "daReconcile",
-      "firmName", "preparer", "preparerCreds", "reportDate", "lotSizeUnit", "propertyUse", "taxYear"];
+      "firmName", "preparer", "preparerCreds", "reportDate", "lotSizeUnit", "propertyUse", "taxYear", "quotedPct"];
     let dbP = null, restoring = true, saveTimer = null, saveOk = true;
     const openDb = () => dbP ||= new Promise((res, rej) => {
       const r = indexedDB.open("csp-study", 1);
@@ -3323,13 +3508,14 @@
         docs: docs.map(d => ({ id: d.id, name: d.name, numPages: d.numPages, lastSupport: d.lastSupport })),
         exDocs: exDocs.map(d => ({ id: d.id, name: d.name, numPages: d.numPages, page: d.page, upf: d.upf })),
         elPhotos: elPhotos.map(p => ({ id: p.id, name: p.name, w: p.w, h: p.h })),
+        cover: coverPhoto ? { id: coverPhoto.id, name: coverPhoto.name } : null,
         currentDoc: currentDoc?.id, exDoc: exDoc?.id, elPhoto: elPhoto?.id
       }));
     }
     async function saveNow() {
       clearTimeout(saveTimer); saveTimer = null;
       try {
-        const withFiles = [...docs, ...exDocs, ...elPhotos];
+        const withFiles = [...docs, ...exDocs, ...elPhotos, ...(coverPhoto ? [coverPhoto] : [])];
         for (const x of withFiles) if (x.file && !x.stored) { await idb("files", "readwrite", st => st.put(x.file, "f" + x.id)); x.stored = true; }
         await idb("kv", "readwrite", st => st.put(snapshot(), "study"));
         // drop files that were deleted
@@ -3394,6 +3580,7 @@
         const f = await getFile(d.id); if (!f || !window.pdfjsLib) continue;
         try { exDocs.push({ ...d, file: f, stored: true, pdf: await openPdfBlob(f) }); } catch (e) { console.error(e); }
       }
+      if (st.cover) { const f = await getFile(st.cover.id); if (f) coverPhoto = { ...st.cover, file: f, stored: true, url: URL.createObjectURL(f) }; }
       for (const p of st.elPhotos || []) {
         const f = await getFile(p.id); if (!f) continue;
         elPhotos.push({ ...p, file: f, stored: true, url: URL.createObjectURL(f) });
@@ -3418,11 +3605,13 @@
     $("newStudy").onclick = async () => {
       if (!confirm("Start a new study? Everything in this one (boxes, highlights, takeoffs, plans, photos) will be cleared.")) return;
       restoring = true; clearTimeout(saveTimer);
-      try { await idb("kv", "readwrite", s => s.clear()); await idb("files", "readwrite", s => s.clear()); } catch (e) { console.error(e); }
+      try { await idb("kv", "readwrite", s => s.delete("study")); await idb("files", "readwrite", s => s.clear()); } catch (e) { console.error(e); }
       location.reload();
     };
     (async () => {
       try { await restore(); } catch (e) { console.error(e); }
+      try { sigData = (await idb("kv", "readonly", s => s.get("signature"))) || null; } catch {}
+      renderReview();
       restoring = false;
       try { await openDb(); setSaveState(docs.length || bases.length || takeoffs.length ? "✓ Saved" : ""); }
       catch { saveOk = false; setSaveState("Autosave isn't available here", true); }
