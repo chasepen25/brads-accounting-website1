@@ -377,6 +377,11 @@
     .sig-saved div { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink2); align-items: flex-start; }
     .rv-gen { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
     .btn.big { font-size: 16px; padding: 12px 22px; }
+    #reportOverlay { position: fixed; inset: 0; z-index: 200; background: rgba(10,14,22,.78); display: flex; flex-direction: column; }
+    #reportOverlay.hidden { display: none; }
+    .rp-bar { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: var(--paper); border-bottom: 1px solid var(--line); color: var(--ink); }
+    .rp-bar span { flex: 1; font-size: 13px; color: var(--ink2); }
+    #rpFrame { flex: 1; border: 0; width: 100%; background: #e9ecf1; }
     .dr-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
     .dr-stats div { background: var(--tint2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; min-width: 200px; display: flex; flex-direction: column; }
     .dr-stats span { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
@@ -3475,6 +3480,330 @@
     $("rvGenerate").onclick = () => typeof openReport === "function" ? openReport() : toast("The report builder is coming in the next update.");
     const _showRv = show;
     show = function (i) { _showRv(i); if (tabs[i] && tabs[i][0] === "Review & Deliver") renderReview(); };
+
+    // ---------- Client report ----------
+    async function planImages() {
+      const out = [];
+      for (const d of exDocs) {
+        try {
+          const page = await d.pdf.getPage(d.page || 1), vp = page.getViewport({ scale: 1.4 });
+          const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+          await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+          out.push({ name: d.name, src: c.toDataURL("image/jpeg", .82) });
+        } catch (e) { console.error(e); }
+      }
+      return out;
+    }
+    // Panel photos with their pins drawn on
+    async function panelImages() {
+      const out = [];
+      for (const ph of elPhotos) {
+        try {
+          const img = new Image(); img.src = ph.url; await img.decode();
+          const sc = Math.min(1, 1400 / ph.w), c = document.createElement("canvas"); c.width = ph.w * sc; c.height = ph.h * sc;
+          const g = c.getContext("2d"); g.drawImage(img, 0, 0, c.width, c.height);
+          elPins.filter(p => p.photoId === ph.id).forEach(p => {
+            const L = lifeOf(p.life), x = p.x * sc, y = p.y * sc, rad = Math.max(10, c.width / 70);
+            g.fillStyle = L.color; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke();
+            g.fillStyle = "#fff"; g.font = `bold ${rad * .9}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(p.amps), x, y);
+          });
+          out.push({ name: ph.name, src: c.toDataURL("image/jpeg", .85) });
+        } catch (e) { console.error(e); }
+      }
+      return out;
+    }
+
+    function reportHTML(ctx) {
+      const { r, d, s1, plans, panels } = ctx;
+      const F = id => ($(id) ? $(id).value.trim() : "");
+      const E = s => esc(s);
+      const pct = v => (v * 100).toFixed(1) + "%";
+      const today = new Date().toISOString().slice(0, 10);
+      const repDate = toISODate(F("reportDate")) || today;
+      const longDate = iso => { const [y, m, dd] = iso.split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }); };
+      const firm = F("firmName"), prep = F("preparer") || "the preparer", creds = F("preparerCreds");
+      const addr = F("address") || "the subject property", tp = F("taxpayerEntity") || "the taxpayer";
+      const ptype = F("propertyType") === "Custom" ? F("customPropertyType") : F("propertyType");
+      const aclass = F("assetClass") === "Custom" ? F("customAssetClass") : F("assetClass");
+      const life = num(F("buildingLife")) || 39;
+      const lot = F("lotSize") ? `${F("lotSize")} ${F("lotSizeUnit").toLowerCase()}` : "";
+      const sf = num(F("totalSqft"));
+      const visitDate = toISODate(F("visitDate"));
+      const byLife = [5, 7, 15, 0].map(l => ({ l, v: r.lines.filter(x => x.life === l).reduce((s, x) => s + (x.tot || 0), 0) })).filter(x => x.v > 0.5);
+      const S = (rows, k) => rows.reduce((s, x) => s + (x[k] || 0), 0);
+      const c2 = n => money2(n);
+      const release = rsModel ? [rsModel.release, rsModel.buildingType, rsModel.location].filter(Boolean).join(", ") : "";
+      const exLines = takeoffs.filter(t => t.source === "exterior");
+      const sh = elPins.length ? elShares() : null;
+
+      const resultTable = `<table><thead><tr><th>Recovery period</th><th class="n">Amount</th><th class="n">% of basis</th></tr></thead><tbody>
+        ${byLife.map(x => `<tr><td>${x.l ? x.l + "-year property" : `Building (${life}-year)`}</td><td class="n">${money(x.v)}</td><td class="n">${pct(x.v / r.dep)}</td></tr>`).join("")}
+        <tr class="tot"><td>Total depreciable basis</td><td class="n">${money(r.dep)}</td><td class="n">100.0%</td></tr></tbody></table>`;
+
+      const sched1 = `<table><thead><tr><th>Basis</th><th>Kind</th><th class="n">Price / cost</th><th class="n">Less land</th><th class="n">Depreciable basis</th></tr></thead><tbody>
+        ${s1.map(x => `<tr><td>${E(x.name)}</td><td>${E(x.kind)}</td><td class="n">${money(x.amount)}</td><td class="n">${x.land ? money(-x.land) : "—"}</td><td class="n">${money(x.dep)}</td></tr>`).join("")}
+        <tr class="tot"><td colspan="2">Total</td><td class="n">${money(S(s1, "amount"))}</td><td class="n">${money(-S(s1, "land"))}</td><td class="n">${money(r.dep)}</td></tr></tbody></table>`;
+
+      const multi = bases.length > 1;
+      const sched4 = `<table class="sm"><thead><tr><th>Category</th>${multi ? "<th>Basis</th>" : ""}<th>In service</th><th class="n">Amount</th><th>Class</th><th>IRC</th><th class="n">GDS</th><th class="n">ADS</th><th>Method</th><th>Conv.</th><th class="n">Bonus</th><th class="n">${d.Y} deduction</th></tr></thead><tbody>
+        ${[5, 7, 15, 0].map(l => { const rows = d.rows.filter(x => x.life === l).sort((a, b) => b.amount - a.amount); if (!rows.length) return "";
+          return `<tr class="grp"><td colspan="${multi ? 12 : 11}">${l ? l + "-year property" : `Building (${life}-year)`}</td></tr>`
+            + rows.map(x => `<tr><td>${E(x.category)}</td>${multi ? `<td>${E(x.basis.name)}</td>` : ""}<td>${x.pis ? isoToUS(x.pis) : "—"}</td><td class="n">${money(x.amount)}</td><td>${E(x.info.cls)}</td><td>${x.info.irc}</td>
+              <td class="n">${x.info.gds}</td><td class="n">${x.info.ads}</td><td>${x.info.method}</td><td>${x.conv}</td><td class="n">${x.life ? x.bonusPct + "%" : "—"}</td><td class="n">${money(x.yearY)}</td></tr>`).join("")
+            + `<tr class="tot"><td colspan="${multi ? 3 : 2}">${l ? l + "-year" : "Building"} total</td><td class="n">${money(S(rows, "amount"))}</td><td colspan="7"></td><td class="n">${money(S(rows, "yearY"))}</td></tr>`; }).join("")}
+        <tr class="tot grand"><td colspan="${multi ? 3 : 2}">All property</td><td class="n">${money(S(d.rows, "amount"))}</td><td colspan="7"></td><td class="n">${money(d.yearYAfter)}</td></tr></tbody></table>`;
+
+      const lookBack = d.years.length > 1;
+      const beforeAfter = `<table><thead><tr><th>Tax year</th><th class="n">As filed (before)</th><th class="n">Reclassified (after)</th><th class="n">Difference</th></tr></thead><tbody>
+        ${d.years.map(y => `<tr${y.yr === d.Y ? ' class="tot"' : ""}><td>${y.yr}${y.yr === d.Y ? " (year of change)" : ""}</td><td class="n">${money(y.before)}</td><td class="n">${money(y.after)}</td><td class="n">${money(y.diff)}</td></tr>`).join("")}</tbody></table>
+        ${lookBack ? `<table style="margin-top:10px"><tbody>
+          ${d.byBasis.map(x => `<tr><td>${E(x.b.name)}: depreciation taken through ${d.Y - 1} (as filed)${x.entered !== null ? "" : ", computed"}</td><td class="n">${money(x.accFiled)}</td></tr>
+            <tr><td>${E(x.b.name)}: allowable through ${d.Y - 1} after reclassification</td><td class="n">${money(x.accAfter)}</td></tr>`).join("")}
+          <tr class="tot"><td>§481(a) adjustment (negative = deduction in ${d.Y})</td><td class="n">${money(-d.adj481)}</td></tr></tbody></table>` : ""}`;
+
+      const ucd = `<table class="sm"><thead><tr><th>CSI</th><th>Description</th><th>Type</th><th class="n">Qty</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Total</th><th class="n">Adj.</th><th class="n">Direct</th><th class="n">Indirect</th><th class="n">Total</th></tr></thead><tbody>
+        ${[5, 7, 15, 0].map(l => { const rows = r.lines.filter(x => x.life === l); if (!rows.length) return "";
+          return `<tr class="grp"><td colspan="11">${l ? l + "-year property" : "Building"}</td></tr>` + rows.map(x => `<tr><td>${E(x.csi || "")}</td><td>${E(x.name)}</td><td>${x.type === "Remainder" ? "" : x.type}</td>
+            <td class="n">${x.qty != null ? (+(+x.qty).toFixed(2)).toLocaleString() : ""}</td><td>${E(x.unit || "")}</td><td class="n">${x.unitCost != null ? c2(x.unitCost) : ""}</td>
+            <td class="n">${x.type === "Actual" || x.type === "Remainder" ? "" : c2(x.total)}</td><td class="n">${x.type === "Actual" || x.type === "Remainder" ? "" : x.adj.toFixed(3)}</td>
+            <td class="n">${c2(x.direct)}</td><td class="n">${c2(x.indirect)}</td><td class="n">${c2(x.tot)}</td></tr>`).join("")
+            + `<tr class="tot"><td></td><td colspan="7">${l ? l + "-year" : "Building"} subtotal</td><td class="n">${c2(S(rows, "direct"))}</td><td class="n">${c2(S(rows, "indirect"))}</td><td class="n">${c2(S(rows, "tot"))}</td></tr>`; }).join("")}
+        <tr class="tot grand"><td></td><td colspan="7">All lines</td><td class="n">${c2(S(r.lines, "direct"))}</td><td class="n">${c2(S(r.lines, "indirect"))}</td><td class="n">${c2(S(r.lines, "tot"))}</td></tr></tbody></table>`;
+
+      const on = r.ind.rules.filter(x => x.on !== false);
+      const c31 = `<table><thead><tr><th>Description</th><th>CSI</th><th>Unit</th><th class="n">Amount</th><th class="n">%</th><th class="n">Total</th></tr></thead><tbody>
+        ${indirect.docOnly ? "" : on.map(x => `<tr><td>${E(x.name)}</td><td>${E(x.csi)}</td><td>${E(x.unit)}</td><td class="n">${money(x.amount)}</td><td class="n">${x.pct}%</td><td class="n">${money(x.fee)}</td></tr>`).join("")}
+        ${indirect.invoices.map(x => `<tr><td>${E(x.name)}</td><td></td><td>Invoice</td><td></td><td></td><td class="n">${money(num(x.amount) || 0)}</td></tr>`).join("")}
+        <tr class="tot"><td colspan="5">Total indirect costs</td><td class="n">${money(r.ind.pool)}</td></tr></tbody></table>`;
+      const seg = r.lines.filter(l => l.life > 0), bld = r.lines.filter(l => l.life === 0);
+      const rel = v => (v / r.hard * 100).toFixed(2) + "%";
+      const c32 = `<table><thead><tr><th>Description</th><th class="n">Costs</th><th class="n">Relative %</th></tr></thead><tbody>
+        <tr><td>Depreciable costs in analysis</td><td class="n">${money(r.dep)}</td><td></td></tr>
+        <tr><td>Indirect costs</td><td class="n">${money(r.ind.pool)}</td><td></td></tr>
+        <tr class="tot"><td>Total less indirect costs</td><td class="n">${money(r.hard)}</td><td></td></tr>
+        <tr><td>Segregated costs</td><td class="n">${money(S(seg, "direct"))}</td><td class="n">${rel(S(seg, "direct"))}</td></tr>
+        <tr><td>Indirects, segregated</td><td class="n">${money(S(seg, "indirect"))}</td><td class="n">${rel(S(seg, "direct"))}</td></tr>
+        <tr class="tot"><td>Total segregated</td><td class="n">${money(S(seg, "tot"))}</td><td></td></tr>
+        <tr><td>Non-segregated building</td><td class="n">${money(S(bld, "direct"))}</td><td class="n">${rel(S(bld, "direct"))}</td></tr>
+        <tr><td>Indirects, non-segregated</td><td class="n">${money(S(bld, "indirect"))}</td><td class="n">${rel(S(bld, "direct"))}</td></tr>
+        <tr class="tot"><td>Total</td><td class="n">${money(S(r.lines, "tot"))}</td><td class="n">100.00%</td></tr></tbody></table>`;
+
+      const units = (rows, label) => { const cats = [...new Set(rows.map(x => x.category || "Other"))];
+        return cats.map(c => { const rs = rows.filter(x => (x.category || "Other") === c); return `<tr><td>${E(c)}</td><td>${label}</td><td class="n">${rs.length}</td><td class="n">${money(S(rs, "tot"))}</td></tr>`; }).join(""); };
+      const unitsTable = `<table><thead><tr><th>Property unit</th><th>Classification</th><th class="n">Lines</th><th class="n">Cost</th></tr></thead><tbody>
+        ${[5, 7].map(l => units(r.lines.filter(x => x.life === l), `§1245, ${l}-year`)).join("")}
+        ${units(r.lines.filter(x => x.life === 15), "§1250 land improvement, 15-year")}
+        ${units(bld, `§1250 building, ${life}-year`)}
+        <tr class="tot"><td colspan="3">Total</td><td class="n">${money(S(r.lines, "tot"))}</td></tr></tbody></table>`;
+
+      const docList = docs.map(x => x.name);
+      const sig = sigData ? `<img class="sig" src="${sigData}" alt="Signature">` : `<div class="sigline"></div>`;
+
+      return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cost Segregation Study · ${E(addr)}</title><style>
+        @page { size: letter; margin: 0.75in 0.7in; }
+        * { box-sizing: border-box; }
+        body { font-family: Georgia, "Times New Roman", serif; color: #1a1f2b; font-size: 11pt; line-height: 1.5; margin: 0; background: #fff; }
+        .pg { max-width: 7.1in; margin: 0 auto; padding: 0.4in 0; page-break-after: always; break-after: page; }
+        .pg:last-child { page-break-after: auto; }
+        h1 { font-size: 26pt; margin: 0 0 6px; font-weight: 700; letter-spacing: -.3px; }
+        h2 { font-size: 15pt; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 2px solid #1a1f2b; }
+        h3 { font-size: 12pt; margin: 18px 0 6px; }
+        p { margin: 0 0 10px; } ul, ol { margin: 0 0 10px; padding-left: 22px; } li { margin-bottom: 4px; }
+        table { width: 100%; border-collapse: collapse; font-family: Helvetica, Arial, sans-serif; font-size: 9pt; margin: 6px 0 12px; }
+        table.sm { font-size: 7.6pt; }
+        th { text-align: left; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .3px; color: #5b6472; border-bottom: 1.5px solid #1a1f2b; padding: 4px 5px; }
+        td { padding: 3px 5px; border-bottom: 0.5px solid #d9dde3; vertical-align: top; }
+        .n { text-align: right; white-space: nowrap; }
+        tr.tot td { font-weight: 700; border-top: 1px solid #1a1f2b; } tr.grand td { border-top: 2px solid #1a1f2b; }
+        tr.grp td { font-weight: 700; background: #eef1f5; text-transform: uppercase; font-size: 7.5pt; letter-spacing: .4px; }
+        .cover { text-align: center; padding-top: 1.1in; }
+        .cover .kick { font-family: Helvetica, Arial, sans-serif; text-transform: uppercase; letter-spacing: 2px; font-size: 9pt; color: #5b6472; }
+        .cover img { max-width: 100%; max-height: 3.6in; margin: 26px auto; display: block; border-radius: 4px; }
+        .cover .meta { margin-top: 30px; font-size: 11pt; line-height: 1.8; }
+        .kv { display: grid; grid-template-columns: 1.9in 1fr; gap: 2px 14px; font-size: 10.5pt; margin-bottom: 12px; }
+        .kv div:nth-child(odd) { color: #5b6472; }
+        .box { border: 1px solid #c9ced6; border-radius: 4px; padding: 10px 14px; margin: 10px 0; background: #f7f8fa; font-size: 10pt; }
+        .sig { height: 70px; display: block; margin: 10px 0 0; } .sigline { height: 60px; border-bottom: 1px solid #1a1f2b; width: 3in; }
+        .exi { break-inside: avoid; page-break-inside: avoid; } h3 { break-after: avoid; } table { break-inside: auto; } tr { break-inside: avoid; }
+        .ex img { max-width: 100%; max-height: 7.2in; display: block; margin: 8px auto 16px; border: 1px solid #d9dde3; }
+        .small { font-size: 9pt; color: #5b6472; }
+        @media screen { body { background: #e9ecf1; } .pg { background: #fff; margin: 18px auto; padding: 0.7in; box-shadow: 0 2px 12px rgba(0,0,0,.12); max-width: 8.5in; } }
+      </style></head><body>
+
+      <section class="pg cover">
+        <div class="kick">Cost Segregation Study</div>
+        <h1>${E(addr)}</h1>
+        <div>Prepared for ${E(tp)}</div>
+        ${coverPhoto ? `<img src="${coverPhoto.url}" alt="">` : ""}
+        <div class="meta">${F("studyNumber") ? `Study ${E(F("studyNumber"))}<br>` : ""}${longDate(repDate)}<br>Prepared by ${E(prep)}${firm ? `, ${E(firm)}` : ""}</div>
+      </section>
+
+      <section class="pg">
+        <h2>1 · Summary letter</h2>
+        <p>${longDate(repDate)}</p>
+        <p>${E(F("letterAddressee") || tp)}<br>Re: Cost segregation study of ${E(addr)}</p>
+        <p>As requested, we have completed a cost segregation study of the property above for ${E(tp)}. The study identifies the parts of the property that qualify for shorter recovery periods under the Modified Accelerated Cost Recovery System (MACRS), assigns a cost to each, and reconciles every dollar back to the depreciable basis.</p>
+        <p>The study uses the detailed engineering cost estimate approach described in the IRS Cost Segregation Audit Techniques Guide. Each component was identified through ${E((F("siteVisitType") || "a site inspection").toLowerCase())}${visitDate ? ` on ${longDate(visitDate)}` : ""} and a review of the purchase documents, quantified, priced with published RSMeans construction cost data, and adjusted so the total ties to the actual depreciable basis.</p>
+        <h3>Results</h3>
+        ${resultTable}
+        <div class="box">Segregated into 5, 7 and 15-year property: <b>${money(r.segregated)} (${pct(r.segPct)})</b>.
+          Depreciation for ${d.Y}: <b>${money(d.yearYAfter)}</b>${lookBack && Math.abs(d.adj481) > 0.5 ? `, plus a §481(a) ${d.adj481 > 0 ? "catch-up deduction" : "adjustment"} of <b>${money(Math.abs(d.adj481))}</b> for prior years` : ""}.</div>
+        <h3>Subject property</h3>
+        <div class="kv"><div>Taxpayer</div><div>${E(tp)}</div><div>Address</div><div>${E(addr)}</div>
+          ${F("parcelNumber") ? `<div>Parcel</div><div>${E(F("parcelNumber"))}</div>` : ""}
+          <div>Property type</div><div>${E([ptype, aclass].filter(Boolean).join(", ") || "—")}</div>
+          ${F("propertyUse") ? `<div>Use</div><div>${E(F("propertyUse"))}</div>` : ""}
+          <div>Land</div><div>${E(lot || "—")}</div><div>Building</div><div>${sf ? fmt(sf) + " SF" : "—"}${F("stories") ? `, ${E(F("stories"))} stor${+F("stories") === 1 ? "y" : "ies"}` : ""}${F("yearBuilt") ? `, built ${E(F("yearBuilt"))}` : ""}</div>
+          <div>In service</div><div>${E(bases.map(b => b.pisDate ? isoToUS(b.pisDate) : "—").join(", "))}</div></div>
+        <h3>Schedule 1 · Depreciable basis</h3>
+        ${sched1}
+        <p>We appreciate the opportunity to assist you. Please contact us with any questions.</p>
+        ${sig}<div>${E(prep)}${creds ? `<br><span class="small">${E(creds)}</span>` : ""}${firm ? `<br><span class="small">${E(firm)}</span>` : ""}</div>
+      </section>
+
+      <section class="pg">
+        <h2>2 · Narrative report</h2>
+        <h3>Property description</h3>
+        <p>The subject property is ${ptype ? `a ${E(ptype.toLowerCase())} property` : "a property"} located at ${E(addr)}${F("propertyUse") ? `, used as ${E(F("propertyUse").toLowerCase())}` : ""}. ${sf ? `The building has ${fmt(sf)} square feet` : "The building"}${F("stories") ? ` on ${E(F("stories"))} stor${+F("stories") === 1 ? "y" : "ies"}` : ""}${F("yearBuilt") ? ` and was built in ${E(F("yearBuilt"))}` : ""}${lot ? `, on ${E(lot)} of land` : ""}.</p>
+        ${F("propertyDescription") ? `<p>${E(F("propertyDescription"))}</p>` : ""}${F("improvementDetails") ? `<p>${E(F("improvementDetails"))}</p>` : ""}
+        <h3>Purpose and approach</h3>
+        <p>Without a study, the entire depreciable basis of a building is recovered over ${life} years on a straight-line basis. Many parts of a property are not part of the building's structure, however: they serve the occupants or the business, can be removed, or sit outside the building. The tax law gives those parts shorter lives. A cost segregation study finds them, prices them, and moves them to the correct recovery period.</p>
+        <h3>Definitions</h3>
+        <ul>
+          <li><b>Section 1245 property</b>: tangible personal property, such as appliances, cabinetry, floor coverings, window treatments and wiring dedicated to equipment. Usually 5 or 7-year property.</li>
+          <li><b>Section 1250 property</b>: real property, the building and its structural components, recovered over 27.5 years (residential rental) or 39 years (nonresidential).</li>
+          <li><b>Land improvements</b>: site work outside the building, such as paving, curbs, fencing, landscaping and site lighting. 15-year property (Rev. Proc. 87-56, asset class 00.3).</li>
+          <li><b>Structural components</b>: parts that relate to the operation or maintenance of the building, such as walls, roofs, general plumbing, central HVAC and general wiring (Treas. Reg. §1.48-1(e)). These stay with the building.</li>
+          <li><b>Bonus depreciation</b>: an additional first-year deduction under IRC §168(k) for property with a recovery period of 20 years or less, at the rate in effect for the property's acquisition and in-service dates.</li>
+        </ul>
+        <h3>Authority for classification</h3>
+        <p>Whether an item is personal property or part of the building is decided under the tests developed for the former investment tax credit, which IRC §1245(a)(3) and Treas. Reg. §1.1245-3(b) carry forward. The principal authorities relied on are:</p>
+        <ul>
+          <li><b>Hospital Corporation of America v. Commissioner, 109 T.C. 21 (1997).</b> The Tax Court held that the investment-credit rules for separating personal property from structural components still apply under MACRS, so qualifying components inside a building may be depreciated over their own shorter lives. This is the foundation for cost segregation.</li>
+          <li><b>Whiteco Industries, Inc. v. Commissioner, 65 T.C. 664 (1975).</b> Set out the factors for deciding whether an asset is inherently permanent: whether it can be moved, how it is attached, whether it was designed to stay in place, and the effort and damage involved in removing it. Items that can be removed without significant damage are treated as personal property.</li>
+          <li><b>Scott Paper Co. v. Commissioner, 74 T.C. 137 (1980).</b> Allowed a building's electrical system to be divided by function, so the portion serving equipment is personal property while the portion serving the building stays structural. This supports the circuit-by-circuit electrical allocation in this study.</li>
+          <li><b>Morrison, Inc. v. Commissioner, 891 F.2d 857 (11th Cir. 1990).</b> Applied the same functional allocation to restaurant electrical systems and upheld treating dedicated equipment wiring as personal property.</li>
+          <li><b>Treas. Reg. §1.48-1(e)(2), the "sole justification" test.</b> Components installed solely to serve equipment or the business carried on in the building, rather than the building itself, are not structural components.</li>
+          <li><b>Rev. Proc. 87-56.</b> Assigns class lives and recovery periods by asset class, including class 57.0 (distributive trades and services, 5-year) and class 00.3 (land improvements, 15-year).</li>
+        </ul>
+        <p>Every classification in this study is supported by its function in this property, documented in the schedules that follow.</p>
+        <h3>Sources of data</h3>
+        <ul>
+          <li>RSMeans construction cost data (Gordian)${release ? `: ${E(release)}` : ""}, used for unit costs of each component and for the square-foot model of the building.</li>
+          <li>Location (City Cost Index) and historical cost adjustments: applied at 100% in this study.</li>
+          <li>Purchase documents${docList.length ? `: ${E(docList.join(", "))}` : ""}.</li>
+          <li>${E(F("siteVisitType") || "Site inspection")}${visitDate ? ` on ${isoToUS(visitDate)}` : ""}${F("inspector") ? ` by ${E(F("inspector"))}` : ""}.</li>
+          <li>IRS Cost Segregation Audit Techniques Guide (Publication 5653); Rev. Proc. 87-56; IRC §§168, 1245 and 1250.</li>
+        </ul>
+      </section>
+
+      <section class="pg">
+        <h2>3 · Schedule of assets</h2>
+        <h3>Schedule 1 · Depreciable basis</h3>${sched1}
+        <h3>Schedule 4 · Depreciation by life and category</h3>${sched4}
+        <h3>Depreciation before and after the study</h3>${beforeAfter}
+        ${Object.entries(d.mq).filter(([, v]) => v).map(([y]) => `<p class="small">The mid-quarter convention applies to ${y} because more than 40% of that year's short-life property was placed in service in the last quarter.</p>`).join("")}
+      </section>
+
+      <section class="pg">
+        <h2>4 · Direct and indirect costs</h2>
+        <p>Each component's direct cost (materials, labor and installation) is estimated from RSMeans and scaled so the total ties to the hard costs of the property. Indirect costs (design and engineering fees, permits, and contractor overhead and profit) are first taken out of the basis, then allocated to every component in proportion to its direct cost at ${(r.ratio * 100).toFixed(2)}%.</p>
+        <h3>Schedule 2 · Unit cost detail</h3>${ucd}
+        <h3>Schedule 3-1 · Indirect cost detail</h3>${c31}
+        <h3>Schedule 3-2 · Indirect cost allocation</h3>${c32}
+        <p class="small">IRC §263A requires indirect costs to be capitalized into the property they relate to. The indirect costs here are capitalized into each component, and therefore recovered over that component's life, in proportion to its direct cost.</p>
+      </section>
+
+      <section class="pg">
+        <h2>5 · Property units and costs</h2>
+        <p>Components are grouped into property units by function. Section 1245 units are recovered over 5 or 7 years; land improvements over 15 years; the building's structural components (including plumbing, HVAC, roofing, the building's share of electrical, and the remaining structure) over ${life} years.</p>
+        ${unitsTable}
+        <p class="small">Building systems (plumbing, HVAC and roofing) come from the RSMeans square-foot model, scaled by the ratio of the property's hard cost per square foot to the model's cost per square foot (${r.sysFactor.toFixed(3)}). Electrical is divided by the panel analysis in Section 6.</p>
+      </section>
+
+      <section class="pg">
+        <h2>6 · Engineering procedures</h2>
+        <p>The study follows the detailed engineering cost estimate approach:</p>
+        <ol>
+          <li><b>Document review.</b> Purchase and closing documents were reviewed to establish the price, land value, acquisition and in-service dates, and any prior depreciation.</li>
+          <li><b>Land.</b> The land value was removed from the purchase price to arrive at the depreciable basis (Schedule 1).</li>
+          <li><b>Inspection.</b> The property was inspected to identify and document each component.</li>
+          <li><b>Quantity takeoffs.</b> Quantities were measured from the inspection${exLines.length ? " and from the site plans (areas, lengths and counts)" : ""}.</li>
+          <li><b>Unit costing.</b> Each component was priced with RSMeans unit costs; the building was priced with the RSMeans square-foot model at ${r.rsPSF ? money2(r.rsPSF) : "—"} per SF (${r.usedKey === "subtotal" ? "before contractor and architect fees" : "including fees"}).</li>
+          <li><b>Reconciliation.</b> Estimated costs were scaled by a depreciation adjustment of ${pct(r.depAdj)}, the property's hard costs compared with the model, so the study ties to the actual basis. Actual costs were not adjusted.</li>
+          <li><b>Indirect costs.</b> Indirect costs were identified (Schedule 3) and allocated proportionally to every component.</li>
+          <li><b>Classification.</b> Each component was assigned a recovery period and asset class under Rev. Proc. 87-56 and the authorities in Section 2.</li>
+          <li><b>Depreciation.</b> MACRS depreciation, bonus depreciation and any §481(a) adjustment were computed (Schedule 4).</li>
+        </ol>
+        <h3>Record of inspection</h3>
+        <table><thead><tr><th>Type</th><th>Date</th><th>Inspector</th></tr></thead><tbody>
+          <tr><td>${E(F("siteVisitType") || "—")}</td><td>${visitDate ? isoToUS(visitDate) : "—"}</td><td>${E(F("inspector") || "—")}</td></tr></tbody></table>
+        ${sh ? `<h3>Electrical allocation</h3><p>${elPins.length} circuits on ${elPhotos.length} panel photo${elPhotos.length === 1 ? "" : "s"} were identified and weighted by amperage to divide the electrical system by the life of the equipment each circuit serves:</p>
+          <table><thead><tr><th>Life</th><th class="n">Circuits</th><th class="n">Amps</th><th class="n">Share</th></tr></thead><tbody>
+          ${sh.map(x => `<tr><td>${x.label}</td><td class="n">${x.count}</td><td class="n">${fmt(x.amps, 1)}</td><td class="n">${pct(x.pct)}</td></tr>`).join("")}</tbody></table>` : ""}
+        ${exLines.length ? `<h3>Site measurements</h3><table><thead><tr><th>Item</th><th class="n">Quantity</th><th>Unit</th></tr></thead><tbody>
+          ${exLines.map(t => `<tr><td>${E(t.name)}</td><td class="n">${fmt(t.qty, 1)}</td><td>${E(t.unit)}</td></tr>`).join("")}</tbody></table>` : ""}
+        <h3>Nomenclature</h3>
+        <p>Line items are identified by CSI MasterFormat numbers as published by RSMeans; square-foot model systems by UNIFORMAT II codes. The same numbering is used throughout the schedules.</p>
+      </section>
+
+      <section class="pg">
+        <h2>7 · Assumptions and limiting conditions</h2>
+        <ol>
+          <li>The purchase price, land value, dates and prior depreciation were taken from documents provided by the taxpayer and are assumed to be accurate. No audit of them was performed.</li>
+          <li>Costs are estimates based on published construction cost data adjusted to the property's actual basis. They are not appraisals and do not represent market value.</li>
+          <li>The inspection was visual. No destructive testing was done, and hidden components were estimated from typical construction for this type of building.</li>
+          <li>Classifications reflect the property's use at the time of the study. A change in use may change the classification of some components.</li>
+          <li>The study relies on the Internal Revenue Code, regulations, rulings and court decisions in effect on the report date. Later changes in law may affect the conclusions.</li>
+          <li>This report is prepared for the taxpayer named above and its tax advisors to support depreciation on federal income tax returns. It is not intended for any other purpose or for use by anyone else.</li>
+          <li>This report is not tax or legal advice. The taxpayer's tax advisor should determine how the results are applied, including any change in accounting method, the election of bonus depreciation, and the use of the alternative depreciation system where required.</li>
+          <li>The preparer has no present or contemplated interest in the property and no personal interest or bias with respect to the parties involved.</li>
+        </ol>
+      </section>
+
+      <section class="pg">
+        <h2>8 · Certification</h2>
+        <p>I certify that, to the best of my knowledge and belief:</p>
+        <ul>
+          <li>The statements of fact in this report are true and correct.</li>
+          <li>The analyses and conclusions are limited only by the assumptions and limiting conditions stated in this report, and are my personal, impartial and unbiased professional analyses and conclusions.</li>
+          <li>The property was inspected as described in Section 6.</li>
+          <li>My compensation is not contingent on the amount of the classifications or on any result of this study.</li>
+        </ul>
+        ${sig}
+        <div><b>${E(prep)}</b>${creds ? `<br>${E(creds)}` : ""}${firm ? `<br>${E(firm)}` : ""}<br>${longDate(repDate)}</div>
+      </section>
+
+      ${coverPhoto || plans.length || panels.length ? `<section class="pg ex">
+        <h2>9 · Exhibits</h2>
+        ${coverPhoto ? `<div class="exi"><h3>Subject property</h3><img src="${coverPhoto.url}" alt=""></div>` : ""}
+        ${plans.map((p, i) => `<div class="exi"><h3>Site plan${plans.length > 1 ? " " + (i + 1) : ""}: ${E(p.name)}</h3><img src="${p.src}" alt=""></div>`).join("")}
+        ${panels.map((p, i) => `<div class="exi"><h3>Electrical panel${panels.length > 1 ? " " + (i + 1) : ""}: circuits by amperage and life</h3><img src="${p.src}" alt=""></div>`).join("")}
+        ${sh ? `<p class="small">Pin colors: ${EL_LIVES.map(L => `${L.label}`).join(", ")} (blue, purple, green, gray); each pin shows the breaker's amps.</p>` : ""}
+      </section>` : ""}
+      </body></html>`;
+    }
+
+    async function openReport() {
+      const r = depAdjCalc();
+      if (!r.ok) { toast("The report needs the depreciation adjustment first: " + r.missing.map(m => m.replace(/<[^>]+>/g, "")).join(", ") + "."); return; }
+      const d = deprCalc(r);
+      const btn = $("rvGenerate"); btn.disabled = true; btn.textContent = "Building…";
+      try {
+        const html = reportHTML({ r, d, s1: schedule1(), plans: await planImages(), panels: await panelImages() });
+        let ov = $("reportOverlay");
+        if (!ov) {
+          ov = document.createElement("div"); ov.id = "reportOverlay";
+          ov.innerHTML = `<div class="rp-bar"><b>Client report</b><span>Print, or choose "Save as PDF" in the print window.</span>
+            <button class="btn primary" id="rpPrint">Print / Save as PDF</button><button class="btn" id="rpClose">Close</button></div><iframe id="rpFrame" title="Client report"></iframe>`;
+          document.body.appendChild(ov);
+          $("rpClose").onclick = () => ov.classList.add("hidden");
+          $("rpPrint").onclick = () => $("rpFrame").contentWindow.print();
+        }
+        ov.classList.remove("hidden");
+        $("rpFrame").srcdoc = html;
+      } finally { btn.disabled = false; btn.textContent = "Generate report"; }
+    }
 
     // ---------- Autosave (in this browser) ----------
     // Every change is saved a moment later: boxes, highlights, bases, takeoffs, exterior, electrical, dep adj,
