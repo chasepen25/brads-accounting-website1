@@ -361,6 +361,12 @@
     input.sfin, input.pctin { width: 80px !important; text-align: right; padding: 4px 6px !important; font: inherit; font-size: 13px; border: 1px solid var(--line2); border-radius: 5px; background: var(--paper); color: var(--ink); }
     .ind-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
     .ind-stats { display: flex; gap: 22px; }
+    .dr-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
+    .dr-stats div { background: var(--tint2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; min-width: 200px; display: flex; flex-direction: column; }
+    .dr-stats span { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+    .dr-stats b { font-size: 22px; margin-top: 2px; } .dr-stats b.good { color: var(--good, #22c55e); }
+    .dr-stats small { font-size: 12px; color: var(--ink2); margin-top: 2px; }
+    table.dr td, table.dr th { white-space: nowrap; }
     .ind-head .hint { margin: 6px 0 0 !important; }
     label.ind-check { align-items: flex-start !important; }
     label.ind-check .hint { margin: 2px 0 0 !important; font-weight: 400; }
@@ -809,6 +815,17 @@
     <div class="section"><h3>Schedule 3-2 · Indirect cost allocation</h3><div id="indC2"></div></div>
   </template>
 
+  <!-- ===================== DEPRECIATION REPORT ===================== -->
+  <template id="depr-panel">
+    <div class="section">
+      <div class="ind-head"><h3 style="margin:0">Depreciation summary</h3>
+        <div class="da-inline" style="margin:0"><label for="taxYear">Tax year of change</label><input id="taxYear" inputmode="numeric" style="width:80px"></div></div>
+      <div id="drSummary"></div>
+    </div>
+    <div class="section"><h3>Schedule 4 · Assets by life and category</h3><div id="drTable"></div></div>
+    <div class="section"><h3>Before and after the study</h3><div class="hint">How the property was being depreciated, against how it's depreciated once reclassified. The difference through last year is the §481(a) catch-up.</div><div id="drCompare"></div></div>
+  </template>
+
   <!-- ===================== UNIT COST DETAIL ===================== -->
   <template id="ucd-panel">
     <div class="section">
@@ -882,14 +899,14 @@
       ["Depr Adj", "Compares the depreciable basis with what RSMeans says the building should cost, and works out the factor that scales the estimated lines."],
       ["Unit Cost Detail", "Schedule 2: every line, with its adjustment factor, direct cost, indirect cost, and total."],
       ["Indirect Costs", "Schedule 3: soft costs (fees, permits, overhead and profit) taken out of the basis and spread over every line."],
-      ["Depreciation Report", "MACRS schedules by asset class."],
+      ["Depreciation Report", "Schedule 4: every asset by life and category, with its MACRS method, bonus and this year's deduction, plus the before-and-after and §481(a) catch-up."],
       ["Review & Deliver", "Final checks and client deliverables."]
     ];
 
     // ---------- Tabs ----------
     const nav = document.getElementById("tabs");
     const main = document.getElementById("panels");
-    const templates = { "Overview": "overview-combined", "Takeoffs": "takeoffs-panel", "Depr Adj": "depadj-panel", "Unit Cost Detail": "ucd-panel", "Indirect Costs": "indirect-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
+    const templates = { "Overview": "overview-combined", "Takeoffs": "takeoffs-panel", "Depr Adj": "depadj-panel", "Unit Cost Detail": "ucd-panel", "Indirect Costs": "indirect-panel", "Depreciation Report": "depr-panel", "Exterior": "exterior-panel", "Electrical": "electrical-panel" };
 
     tabs.forEach(([name, desc], i) => {
       const btn = document.createElement("button");
@@ -916,7 +933,7 @@
         combo.querySelector("#comboOverview").prepend(fromWp);
         panel.appendChild(combo);
       } else if (templates[name]) {
-        if (name === "Unit Cost Detail") panel.classList.add("wide");
+        if (name === "Unit Cost Detail" || name === "Depreciation Report") panel.classList.add("wide");
         panel.appendChild(document.getElementById(templates[name]).content.cloneNode(true));
       } else {
         panel.insertAdjacentHTML("beforeend", `<div class="card"><b>Coming soon</b>This step isn't built yet.</div>`);
@@ -946,7 +963,7 @@
       const n = parseFloat(s);
       return isFinite(n) ? n : null;
     }
-    const money = n => n === null || n === undefined ? "—" : "$" + Math.round(n).toLocaleString();
+    const money = n => n === null || n === undefined ? "—" : (Math.round(n) < 0 ? "−$" : "$") + Math.abs(Math.round(n)).toLocaleString();
     const lifeLabel = l => l === 0 ? "Building" : `${l}-year`;
     // Accepts 03/15/2026, 3-15-26, 2026-03-15, March 15, 2026 -> "2026-03-15"
     function toISODate(v) {
@@ -1707,7 +1724,7 @@
       "Lb.": "Pound", "C.F.": "Cubic ft", "C": "Per 100", "SF Hor.": "Sq ft (horizontal)"
     };
     const unitLabel = u => UNIT_LABEL[u] || u;
-    const money2 = n => "$" + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const money2 = n => (Number(n) < -0.004 ? "−$" : "$") + Math.abs(Number(n)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     // Site work is usually 15-year land improvements; everything else starts at 5. Always changeable.
     const SITE = new Set(["Land Improvements", "Landscaping", "Fencing & Gates", "Site Lighting", "Parking Equipment"]);
     const suggestLife = cat => SITE.has(cat) ? 15 : 5;
@@ -2902,7 +2919,7 @@
 
       if (!r.ok) {
         $("daFactor").innerHTML = $("daAdj").innerHTML = `<div class="pending">Shows once the items above are in.</div>`;
-        $("daCap").classList.add("hidden"); $("daResult").innerHTML = ""; renderUCD(r); renderIndirect(r); return;
+        $("daCap").classList.add("hidden"); $("daResult").innerHTML = ""; renderUCD(r); renderIndirect(r); renderDepr(r); return;
       }
       $("daFactor").innerHTML = `<div class="da-big">
           <div class="pct">${pctS(r.depAdj)}</div>
@@ -2952,7 +2969,7 @@
           <tr class="res"><td></td><td>Segregated (5, 7 and 15-year) <span class="sub">Including each line's share of indirect costs</span></td><td class="n">${money(r.segregated)}</td><td class="n">${pctS(r.segPct)}</td></tr>
         </table>
         ${r.structureRemainder < 0 ? `<div class="da-warn"><b>The lines add up to more than the hard costs</b> by ${money(-r.structureRemainder)}. Check the takeoffs or the RSMeans model.</div>` : ""}`;
-      renderUCD(r); renderIndirect(r);
+      renderUCD(r); renderIndirect(r); renderDepr(r);
     }
 
     // ---------- Unit Cost Detail (Schedule 2) ----------
@@ -3053,6 +3070,160 @@
     $("indDocOnly").onchange = () => { indirect.docOnly = $("indDocOnly").checked; renderDepAdj(); updateChrome(); };
     $("indReset").onclick = () => { indirect.rules = C1_STANDARD.map(r => ({ ...r, on: true })); renderDepAdj(); updateChrome(); };
 
+    // ---------- Depreciation Report (Schedule 4) ----------
+    // MACRS: 5 and 7-year 200% declining balance, 15-year 150% declining balance (switching to straight line),
+    // half-year convention unless more than 40% of the year's personal property went in service in Q4 (mid-quarter);
+    // buildings straight line, mid-month.
+    const LIFE_INFO = {
+      5: { cls: "57.0", irc: "§1245", gds: 5, ads: 9, method: "200DB" },
+      7: { cls: "00.11", irc: "§1245", gds: 7, ads: 10, method: "200DB" },
+      15: { cls: "00.3", irc: "§1250", gds: 15, ads: 20, method: "150DB" }
+    };
+    function buildingInfo(pisISO) {
+      const life = num($("buildingLife").value) || 39;
+      const res = life === 27.5;
+      const y = +String(pisISO || "").slice(0, 4) || 2026;
+      return { cls: res ? "Residential rental" : "Nonresidential real", irc: "§1250", gds: life, ads: res ? (y >= 2018 ? 30 : 40) : 40, method: "SL" };
+    }
+    const MQ_FRAC = { 1: .875, 2: .625, 3: .375, 4: .125 };
+    // Depreciation by tax year (index 0 = year placed in service)
+    function macrsSchedule(cost, life, method, conv, pisISO) {
+      const out = []; if (!(cost > 0) || !pisISO) return out;
+      const month = +pisISO.slice(5, 7) || 1;
+      if (method === "SL") {
+        let nbv = cost; const yr = cost / life;
+        let d = yr * (12 - month + 0.5) / 12;
+        while (nbv > 0.005 && out.length < life + 3) { d = Math.min(d, nbv); out.push(d); nbv -= d; d = yr; }
+        return out;
+      }
+      const rate = (method === "200DB" ? 2 : 1.5) / life;
+      const frac1 = conv === "MQ" ? MQ_FRAC[Math.ceil(month / 3)] : 0.5;
+      let nbv = cost, elapsed = 0;
+      for (let t = 0; nbv > 0.005 && t < life + 2; t++) {
+        const portion = t === 0 ? frac1 : 1, rem = life - elapsed;
+        let d = rem <= portion + 1e-9 ? nbv : Math.max(nbv * rate * portion, nbv * portion / rem);
+        d = Math.min(d, nbv); out.push(d); nbv -= d; elapsed += portion;
+      }
+      return out;
+    }
+    $("taxYear").addEventListener("input", () => renderDepAdj());
+
+    function deprCalc(r) {
+      const Y = num($("taxYear").value) || +(toISODate($("reportDate").value) || new Date().toISOString()).slice(0, 4);
+      const primary = bases.find(b => b.link === "purchase") || bases[0];
+      const out = { Y, rows: [], ok: r.ok && !!primary, mq: {} };
+      if (!out.ok) return out;
+      const bOf = l => bases.find(b => b.id === l.basisId) || primary;
+      // Short-life rows by basis, life and category
+      const map = new Map();
+      r.lines.filter(l => l.life > 0 && l.tot).forEach(l => {
+        const b = bOf(l), k = `${b.id}|${l.life}|${l.category || "Other"}`;
+        if (!map.has(k)) map.set(k, { basis: b, life: l.life, category: l.category || "Other", amount: 0 });
+        map.get(k).amount += l.tot;
+      });
+      const rows = [...map.values()];
+      // Building: each basis's depreciable amount less its short-life; the primary basis carries the SF-model systems
+      const shortOf = b => rows.filter(x => x.basis === b).reduce((s, x) => s + x.amount, 0);
+      const others = bases.filter(b => b !== primary);
+      const otherBld = others.map(b => ({ b, amt: (basisDepreciable(b) || 0) - shortOf(b) }));
+      const bldLines = r.lines.filter(l => l.life === 0);
+      const cats = [...new Set(bldLines.map(l => l.category || "Building Structure"))];
+      cats.forEach(c => {
+        let amt = bldLines.filter(l => (l.category || "Building Structure") === c).reduce((s, l) => s + (l.tot || 0), 0);
+        if (c === "Building Structure") amt -= otherBld.reduce((s, x) => s + x.amt, 0);
+        if (Math.abs(amt) > 0.005) rows.push({ basis: primary, life: 0, category: c, amount: amt });
+      });
+      otherBld.forEach(x => { if (Math.abs(x.amt) > 0.005) rows.push({ basis: x.b, life: 0, category: "Building Structure", amount: x.amt }); });
+      // Mid-quarter test, per year placed in service (this study's personal property only)
+      const pp = rows.filter(x => x.life > 0 && x.basis.pisDate);
+      [...new Set(pp.map(x => x.basis.pisDate.slice(0, 4)))].forEach(y => {
+        const inY = pp.filter(x => x.basis.pisDate.slice(0, 4) === y), tot = inY.reduce((s, x) => s + x.amount, 0);
+        const q4 = inY.filter(x => +x.basis.pisDate.slice(5, 7) >= 10).reduce((s, x) => s + x.amount, 0);
+        out.mq[y] = tot > 0 && q4 / tot > 0.4;
+      });
+      rows.forEach(x => {
+        const pis = x.basis.pisDate, py = pis ? +pis.slice(0, 4) : null;
+        const info = x.life ? LIFE_INFO[x.life] : buildingInfo(pis);
+        x.info = info; x.pis = pis;
+        x.conv = x.life ? (py && out.mq[py] ? "MQ" : "HY") : "MM";
+        const ovr = num(x.basis.bonusOverride);
+        x.bonusPct = x.life ? (ovr !== null ? ovr : bonusFor(x.basis).pct || 0) : 0;
+        x.bonus = x.amount * x.bonusPct / 100;
+        x.sched = py ? macrsSchedule(x.amount - x.bonus, info.gds, info.method, x.conv, pis) : [];
+        const at = yr => !py || yr < py ? 0 : (yr === py ? x.bonus : 0) + (x.sched[yr - py] || 0);
+        x.at = at;
+        x.yearY = at(Y);
+      });
+      out.rows = rows;
+      // As filed: each basis on its building life, straight line, mid-month
+      out.byBasis = bases.map(b => {
+        const dep = basisDepreciable(b) || 0, pis = b.pisDate, py = pis ? +pis.slice(0, 4) : null;
+        const info = buildingInfo(pis);
+        const sched = py ? macrsSchedule(dep, info.gds, "SL", "MM", pis) : [];
+        const filedAt = yr => !py || yr < py ? 0 : sched[yr - py] || 0;
+        const accFiledCalc = py ? Array.from({ length: Math.max(0, Y - py) }, (_, i) => filedAt(py + i)).reduce((s, v) => s + v, 0) : 0;
+        const entered = num(b.fedDepr);
+        const accFiled = entered !== null ? entered : accFiledCalc;
+        const mine = rows.filter(x => x.basis === b);
+        const accAfter = py ? mine.reduce((s, x) => s + Array.from({ length: Math.max(0, Y - py) }, (_, i) => x.at(py + i)).reduce((a, v) => a + v, 0), 0) : 0;
+        return { b, dep, py, filedAt, accFiled, accFiledCalc, entered, accAfter, adj481: accAfter - accFiled,
+                 yearYBefore: filedAt(Y), yearYAfter: mine.reduce((s, x) => s + x.yearY, 0) };
+      });
+      out.adj481 = out.byBasis.reduce((s, x) => s + x.adj481, 0);
+      out.yearYAfter = rows.reduce((s, x) => s + x.yearY, 0);
+      out.yearYBefore = out.byBasis.reduce((s, x) => s + x.yearYBefore, 0);
+      const pys = out.byBasis.map(x => x.py).filter(Boolean);
+      out.firstYear = pys.length ? Math.min(...pys) : null;
+      out.future = pys.some(y => y > Y);
+      // Year by year, as filed vs reclassified
+      out.years = out.firstYear ? Array.from({ length: Math.max(0, Y - out.firstYear + 1) }, (_, i) => {
+        const yr = out.firstYear + i;
+        const before = out.byBasis.reduce((s, x) => s + x.filedAt(yr), 0), after = rows.reduce((s, x) => s + x.at(yr), 0);
+        return { yr, before, after, diff: after - before };
+      }) : [];
+      return out;
+    }
+
+    function renderDepr(r) {
+      const d = deprCalc(r);
+      $("taxYear").placeholder = String(d.Y);
+      if (!d.ok) { $("drSummary").innerHTML = ""; $("drTable").innerHTML = `<div class="pending">Shows once the depreciation adjustment can be worked out${r.missing.length ? ": add " + r.missing.join(", ") : ""}.</div>`; $("drCompare").innerHTML = ""; return d; }
+      const lookBack = d.adj481 > 0.5 || d.years.length > 1;
+      $("drSummary").innerHTML = `<div class="dr-stats">
+          <div><span>${d.Y} deduction</span><b>${money(d.yearYAfter)}</b><small>was ${money(d.yearYBefore)} before the study</small></div>
+          ${lookBack ? `<div><span>§481(a) catch-up</span><b>${money(d.adj481)}</b><small>${d.adj481 >= 0 ? "Missed depreciation, deducted in " + d.Y : "Over-depreciated: an income adjustment"}</small></div>` : ""}
+          <div><span>Total ${d.Y} benefit</span><b class="good">${money(d.yearYAfter + d.adj481)}</b><small>vs. ${money(d.yearYBefore)} without the study</small></div>
+        </div>
+        ${d.future ? `<div class="da-warn">An in-service date is after ${d.Y}. Check the tax year.</div>` : ""}
+        ${Object.entries(d.mq).filter(([, v]) => v).map(([y]) => `<div class="da-warn">Mid-quarter convention applies for ${y}: more than 40% of that year's short-life property went in service in October–December.</div>`).join("")}`;
+
+      const groups = [5, 7, 15, 0].map(l => ({ life: l, rows: d.rows.filter(x => x.life === l).sort((a, b) => b.amount - a.amount) })).filter(g => g.rows.length);
+      const multi = bases.length > 1;
+      const S = (rows, k) => rows.reduce((s, x) => s + (x[k] || 0), 0);
+      $("drTable").innerHTML = `<table class="t dr"><thead><tr><th>Category</th>${multi ? "<th>Basis</th>" : ""}<th>In service</th><th class="n">Amount</th><th>Class</th><th>IRC</th>
+          <th class="n">GDS</th><th class="n">ADS</th><th>Method</th><th>Conv.</th><th class="n">Bonus</th><th class="n">${d.Y} deduction</th></tr></thead><tbody>
+        ${groups.map(g => `<tr class="group-row"><td colspan="${multi ? 12 : 11}">${g.life ? g.life + "-year property" : "Building (" + (num($("buildingLife").value) || 39) + "-year)"}</td></tr>
+          ${g.rows.map(x => `<tr><td>${esc(x.category)}</td>${multi ? `<td>${esc(x.basis.name)}</td>` : ""}<td>${x.pis ? isoToUS(x.pis) : "—"}</td><td class="n">${money(x.amount)}</td>
+            <td>${esc(x.info.cls)}</td><td>${x.info.irc}</td><td class="n">${x.info.gds}</td><td class="n">${x.info.ads}</td><td>${x.info.method}</td><td>${x.conv}</td>
+            <td class="n">${x.life ? x.bonusPct + "%" : "—"}</td><td class="n">${money(x.yearY)}</td></tr>`).join("")}
+          <tr class="total"><td colspan="${multi ? 3 : 2}">${g.life ? g.life + "-year" : "Building"} total</td><td class="n">${money(S(g.rows, "amount"))}</td><td colspan="7"></td><td class="n">${money(S(g.rows, "yearY"))}</td></tr>`).join("")}
+        <tr class="total grand-ucd"><td colspan="${multi ? 3 : 2}">All property</td><td class="n">${money(S(d.rows, "amount"))}</td><td colspan="7"></td><td class="n">${money(d.yearYAfter)}</td></tr>
+      </tbody></table>
+      <div class="note">GDS and ADS are recovery periods in years. ADS (the longer, straight-line lives) applies only if the taxpayer must or chooses to use it. Bonus applies to 5, 7 and 15-year property.</div>`;
+
+      $("drCompare").innerHTML = `
+        <table class="t"><thead><tr><th>Tax year</th><th class="n">As filed (before)</th><th class="n">Reclassified (after)</th><th class="n">Difference</th></tr></thead><tbody>
+          ${d.years.map(y => `<tr class="${y.yr === d.Y ? "total" : ""}"><td>${y.yr}${y.yr === d.Y ? " (year of change)" : ""}</td><td class="n">${money(y.before)}</td><td class="n">${money(y.after)}</td><td class="n">${money(y.diff)}</td></tr>`).join("")}
+        </tbody></table>
+        <table class="calc" style="margin-top:16px">${d.byBasis.map(x => `
+          <tr><td></td><td><b>${esc(x.b.name)}</b> <span class="sub">In service ${x.py ? isoToUS(x.b.pisDate) : "—"} · ${money(x.dep)} depreciable</span></td><td class="n"></td></tr>
+          <tr><td></td><td>Depreciation taken through ${d.Y - 1} (as filed) <span class="sub">${x.entered !== null ? `Prior depreciation entered on the basis${Math.abs(x.entered - x.accFiledCalc) > 1 ? ` (straight line works out to ${money(x.accFiledCalc)})` : ""}` : "Worked out: building life, straight line, mid-month"}</span></td><td class="n">${money(x.accFiled)}</td></tr>
+          <tr><td class="op">−</td><td>Allowable through ${d.Y - 1} after reclassifying <span class="sub">Including bonus in the year placed in service</span></td><td class="n">${money(x.accAfter)}</td></tr>`).join("")}
+          <tr class="res"><td class="op">=</td><td>§481(a) adjustment <span class="sub">${d.adj481 < -0.5 ? "Positive: more was taken than allowed. An income adjustment is generally spread over 4 years." : "Negative: missed depreciation, deducted in full in the year of change (Form 3115)."}</span></td><td class="n">${money(-d.adj481)}</td></tr>
+        </table>`;
+      return d;
+    }
+
     // Re-work the adjustment whenever takeoffs, bases or the size change
     const _renderTakeoffsDA = renderTakeoffs;
     renderTakeoffs = function () { _renderTakeoffsDA(); renderDepAdj(); };
@@ -3127,7 +3298,7 @@
       "shortTermRental", "assetClass", "customAssetClass", "buildingLife", "totalSqft", "lotSize", "stories", "yearBuilt",
       "propertyDescription", "improvementDetails", "parcelNumber", "purchasePrice", "landValue", "acquisitionDate",
       "inServiceDate", "priorDepr", "workpaperNotes", "siteVisitType", "inspector", "visitDate", "elAmpCustom", "daReconcile",
-      "firmName", "preparer", "preparerCreds", "reportDate", "lotSizeUnit", "propertyUse"];
+      "firmName", "preparer", "preparerCreds", "reportDate", "lotSizeUnit", "propertyUse", "taxYear"];
     let dbP = null, restoring = true, saveTimer = null, saveOk = true;
     const openDb = () => dbP ||= new Promise((res, rej) => {
       const r = indexedDB.open("csp-study", 1);
