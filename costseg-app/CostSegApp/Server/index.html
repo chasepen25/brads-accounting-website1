@@ -4174,7 +4174,10 @@
         .brand-big svg { width: 3.2in; height: auto; }
         .brand-big b { font-family: Helvetica, Arial, sans-serif; font-size: 22pt; letter-spacing: 10px; color: #17263d; line-height: 1; margin-right: -10px; }
         .brand-big span { font-family: Helvetica, Arial, sans-serif; font-size: 8.5pt; letter-spacing: 4px; color: #b0832f; margin-right: -4px; }
-        @page { size: letter; margin: 0.75in 0.7in; }
+        /* Zero page margin stops the browser from printing its date/time, title and URL on each page;
+           the margin is carried by each section instead, repeated on every printed page */
+        @page { size: letter; margin: 0; }
+        @media print { .pg { max-width: none; margin: 0; padding: 0.75in 0.7in; -webkit-box-decoration-break: clone; box-decoration-break: clone; } .cover { padding-top: 1.35in; } }
         * { box-sizing: border-box; }
         body { font-family: Georgia, "Times New Roman", serif; color: #1a1f2b; font-size: 11pt; line-height: 1.5; margin: 0; background: #fff; }
         .pg { max-width: 7.1in; margin: 0 auto; padding: 0.4in 0; page-break-after: always; break-after: page; }
