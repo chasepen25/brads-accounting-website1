@@ -174,6 +174,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Cost Seg Professional on http://localhost:${PORT}`);
+  console.log(`Vista Cost Segregation on http://localhost:${PORT}`);
   console.log(REQUIRE_LOGIN ? `  sign-in on · data: ${DATA_DIR} · accounts: ${Users.count()}` : "  sign-in off (set REQUIRE_LOGIN=1 to turn it on)");
 });
