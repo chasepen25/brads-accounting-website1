@@ -467,7 +467,9 @@
     .ex-panel { position: sticky; top: 40px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px; max-height: calc(100vh - 60px); overflow-y: auto; }
     .ex-panel h4 { margin: 14px 0 8px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
     .ex-panel h4:first-child { margin-top: 0; }
-    .tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+    .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .ex-page svg.editing [data-mid] { cursor: pointer; }
+    .ex-page svg.editing [data-h] { cursor: move; }
     .tool {
       border: 1px solid var(--line2); background: var(--paper); color: var(--ink2); border-radius: 7px; cursor: pointer;
       font: inherit; font-size: 11px; padding: 7px 2px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -503,6 +505,12 @@
     .ex-hint { margin-left: auto; color: var(--muted); font-size: 12px; }
     .ex-stage { position: relative; overflow: auto; height: calc(100vh - 96px); min-height: 420px; background: #6b7280; overscroll-behavior: contain; }
     #exDrop.compact { padding: 10px 14px; }
+    .ex-auto { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; background: var(--paper); }
+    .ex-auto > b { display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+    .ex-auto-row { display: grid; grid-template-columns: 1fr auto 90px; gap: 12px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
+    .ex-auto-row:first-of-type { border-top: 0; }
+    .ex-auto-row.off > span, .ex-auto-row.off > b { opacity: .45; text-decoration: line-through; }
+    .ex-auto-row .btn { justify-self: end; }
     #exDrop.compact small { display: none; }
     .ex-live { font-weight: 700; color: var(--ink); }
     .ex-page { position: relative; margin: 0 auto; background: #fff; }
@@ -633,6 +641,7 @@
       <h3>Property</h3>
       <div class="grid">
         <div class="field wide"><label for="address">Address</label><input id="address"></div>
+        <div class="field"><label for="zip">ZIP code</label><input id="zip" inputmode="numeric" maxlength="10" placeholder="e.g. 84604"><div class="fhint" id="zipHint">Sets the location adjustment (City Cost Index)</div></div>
 
         <div class="field">
           <label for="propertyType">Property type</label>
@@ -728,6 +737,7 @@
           <button class="tool" data-tool="count" title="Count: click each one"><span class="ic">●</span>Count<kbd>C</kbd></button>
           <button class="tool" data-tool="wall" title="Wall: trace the wall's length, then enter its height (sq ft = length × height)"><span class="ic">▥</span>Wall<kbd>W</kbd></button>
           <button class="tool" data-tool="scale" title="Scale: click both ends of the plan's scale bar"><span class="ic">⇹</span>Scale<kbd>S</kbd></button>
+          <button class="tool" data-tool="edit" title="Edit: click a measurement, drag its points to move them, or delete it"><span class="ic">✥</span>Edit<kbd>E</kbd></button>
         </div>
 
         <h4>Items <span style="text-transform:none;letter-spacing:0">· press 1–9 to switch</span></h4>
@@ -761,7 +771,7 @@
       </div>
     </div>
 
-    <div class="section"><h3>Measurements</h3><div id="exTally"></div>
+    <div class="section"><h3>Measurements</h3><div id="exAuto"></div><div id="exTally"></div>
       <div class="note">Measured items are added to <b>Takeoffs</b> as 15-year property, under the basis you pick here. Change the life on either tab.</div>
     </div>
   </template>
@@ -966,6 +976,7 @@
   </template>
 
   <script src="vendor/rsmeans-catalog.js"></script>
+  <script src="vendor/cci-2026.js"></script>
   <script src="vendor/pdf.min.js"></script>
   <script>
     const tabs = [
@@ -2007,15 +2018,16 @@
 
     // Items that bring others with them: a sink brings its faucet and rough-in, and so on.
     // The added lines follow the first one's quantity; delete one and it stays gone.
-    const SF_PER = { "S.F.": 1, "SF Surf": 1, "SF Hor.": 1, "SF Flr.": 1, "S.Y.": 9 };
+    const SF_PER = { "S.F.": 1, "SF Surf": 1, "SF Hor.": 1, "SF Flr.": 1, "S.Y.": 9, "M.S.F.": 1000 };
     const COMPANION_RULES = [
       { test: c => /^Sink /.test(c.name) && !/Rough-In/.test(c.name), label: "sink",
         adds: c => [{ name: "Faucet Kitchen", factor: 1 },
                     { name: /Laundry/.test(c.name) ? "Sink Laundry Rough-In" : /Mop/.test(c.name) ? "Sink Mop Rough-In Floor" : "Sink Kitchen Rough-In", factor: 1 }] },
       { test: c => c.name === "Coaxial Connector", label: "coax connectors", adds: () => [{ name: "Cable Coaxial (per 100 LF)", factor: 1.2 }] },
       { test: c => c.name === "Data Outlet", label: "data outlets", adds: () => [{ name: "Data Box", factor: 1 }, { name: "Cable Data Cat 5e (per 100 LF)", factor: 1.2 }] },
-      { test: c => /^Concrete (Sidewalk|Paving)/.test(c.name), label: "concrete", adds: () => [{ name: "Grading Fine for Slab", area: true }] },
-      { test: c => /^Asphalt Paving/.test(c.name), label: "asphalt", adds: () => [{ name: "Grading Fine Large Area", area: true }] }
+      { test: c => /^Concrete (Sidewalk|Paving)/.test(c.name), label: "concrete", adds: () => [{ name: "Grading Fine for Slab", area: true }, { name: "Concrete Gravel Base (add)", area: true }] },
+      { test: c => /^Asphalt Paving/.test(c.name), label: "asphalt", adds: () => [{ name: "Grading Fine Large Area", area: true }, { name: "Parking Lot Gravel Base", area: true }] },
+      { test: c => /^Mulch/.test(c.name), label: "mulch", adds: () => [{ name: "Irrigation Drip", area: true }] }
     ];
     function syncCompanions() {
       const keep = new Set();
@@ -2024,15 +2036,28 @@
         const rule = COMPANION_RULES.find(r => r.test(c)); if (!rule) return;
         rule.adds(c).forEach(a => {
           const cc = CATALOG.find(x => x.name === a.name); if (!cc || (pt.suppress || []).includes(cc.csi)) return;
-          const qty = Math.round((a.area ? pt.qty * (SF_PER[pt.unit] || 1) / (SF_PER[cc.unit] || 1) : pt.qty * a.factor) * 100) / 100;
+          // Area companions follow the parent's square feet (measured SF when it came from the Exterior plan)
+          const sfOf = pt.areaSF ?? pt.qty * (SF_PER[pt.unit] || 1);
+          const qty = Math.round((a.area ? sfOf / (SF_PER[cc.unit] || 1) : pt.qty * a.factor) * 100) / 100;
           let ln = takeoffs.find(t => t.parentId === pt.id && t.csi === cc.csi);
           if (!ln) { ln = { id: nextId++, source: "rs", csi: cc.csi, name: cc.name, unit: cc.unit, unitCost: cc.cost, parentId: pt.id, parentLabel: rule.label, category: cc.category, life: pt.life }; takeoffs.push(ln); }
           ln.qty = qty; ln.total = qty * ln.unitCost; ln.basisId = pt.basisId;
           keep.add(ln.id);
         });
       });
+      // Cameras: one surveillance system for all of them (not one per camera)
+      const cams = takeoffs.filter(t => !t.parentId && /^Security Camera Additional/.test(t.name) && t.qty);
+      const sys = CATALOG.find(x => x.name === "Security Camera System");
+      if (cams.length && sys && !cams.some(t => t.source !== "exterior" && t.suppress?.includes(sys.csi)) && !(exAutoOff.camsys)) {
+        const pt = cams[0];
+        let ln = takeoffs.find(t => t.parentId && t.csi === sys.csi && cams.some(c => c.id === t.parentId));
+        if (!ln) { ln = { id: nextId++, source: "rs", csi: sys.csi, name: sys.name, unit: sys.unit, unitCost: sys.cost, category: sys.category, life: pt.life }; takeoffs.push(ln); }
+        Object.assign(ln, { parentId: pt.id, parentLabel: "cameras", qty: 1, total: sys.cost, basisId: pt.basisId });
+        keep.add(ln.id);
+      }
       takeoffs = takeoffs.filter(t => !t.parentId || keep.has(t.id));
     }
+    let exAutoOff = {};        // Exterior auto lines switched off: { storm, sprinkler, camsys }
     const toSel = new Set();   // selected line items
     let deletedTakeoffs = [];  // recently deleted, for Undo
     // Each line keeps its earlier entries so a mistake can be undone
@@ -2050,7 +2075,7 @@
       "Kitchen & Food Service": "#f43f5e", "Recreation & Pools": "#38bdf8", "Furniture": "#c084fc", "Signs, Awnings & Canopies": "#f472b6" };
     const catColor = c => CAT_COLORS[c] || `hsl(${[...(c || "x")].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7)} 60% 55%)`;
 
-    const basisName = id => bases.find(b => b.id === id)?.name || "(removed basis)";
+    const basisName = id => id === null || id === undefined ? "No basis yet · enter the purchase price on Overview" : bases.find(b => b.id === id)?.name || "(removed basis)";
 
     function renderTakeoffs() {
       takeoffs.forEach(t => { if (t.pctOfSF) { const q = qtyFromPct(t.pctOfSF, t.unit); if (q !== null) { t.qty = q; t.total = q * t.unitCost; } } });
@@ -2136,7 +2161,9 @@
         </tbody></table>` : `<div style="color:#9ca3af;font-size:13px">Nothing added yet.</div>`}` : `<div style="color:#9ca3af;font-size:13px">Nothing added yet.</div>`;
 
       const removeLines = list => {
-        list.forEach(t => { if (t.parentId) { const pt = takeoffs.find(p => p.id === t.parentId); if (pt) (pt.suppress ||= []).push(t.csi); } });
+        list.forEach(t => { if (t.parentId) {
+          if (t.parentLabel === "cameras") { exAutoOff.camsys = true; return; }
+          const pt = takeoffs.find(p => p.id === t.parentId); if (pt) (pt.suppress ||= []).push(t.csi); } });
         const ids = new Set(list.map(t => t.id));
         const gone = takeoffs.filter(t => ids.has(t.id) || (t.parentId && ids.has(t.parentId)));
         if (gone.length) deletedTakeoffs = [JSON.parse(JSON.stringify(gone)), ...deletedTakeoffs].slice(0, 10);
@@ -2196,7 +2223,7 @@
       const ud = $("toUndoDel");
       if (ud) ud.onclick = () => {
         const back = deletedTakeoffs.shift() || [];
-        back.forEach(t => { if (!takeoffs.some(x => x.id === t.id)) takeoffs.push(t); if (t.parentId) { const pt = takeoffs.find(p => p.id === t.parentId); if (pt && pt.suppress) pt.suppress = pt.suppress.filter(c => c !== t.csi); } });
+        back.forEach(t => { if (t.parentLabel === "cameras") exAutoOff.camsys = false; if (!takeoffs.some(x => x.id === t.id)) takeoffs.push(t); if (t.parentId) { const pt = takeoffs.find(p => p.id === t.parentId); if (pt && pt.suppress) { const i = pt.suppress.indexOf(t.csi); if (i >= 0) pt.suppress.splice(i, 1); } } });
         renderTakeoffs(); toast(`${back.length} line item${back.length === 1 ? "" : "s"} restored.`);
       };
     }
@@ -2319,6 +2346,11 @@
       $("exScaleLbl").innerHTML = upf ? `Scale <span class="scale-ok">1" = ${+(72 / upf).toFixed(2)} ft</span>` : `<span class="scale-no">Scale not set</span> · press S`;
       $("exZoomLbl").textContent = Math.round(exZoom * 100) + "%";
       const it = exItems.find(i => i.id === exItemId);
+      if (exTool === "edit") {
+        $("exHint").innerHTML = exEditSel ? `Drag the white squares to move points · <button class="small" id="exDelSel">Delete ${exMeas.find(x => x.id === exEditSel.mid)?.kind === "count" && exEditSel.pi !== undefined ? "mark" : "measurement"}</button>` : "Click a measurement to edit it";
+        const d = $("exDelSel"); if (d) d.onclick = exDeleteSel;
+        return;
+      }
       $("exHint").textContent =
         exTool === "scale" ? "Click both ends of the scale bar" :
         !it ? "Pick or add an item to start measuring" :
@@ -2353,9 +2385,13 @@
 
     // Tools and items
     $("exTools").querySelectorAll(".tool").forEach(b => b.onclick = () => setExTool(b.dataset.tool));
+    let exEditSel = null;   // { mid, pi } — the measurement (and count mark) picked with the Edit tool
+    let exDrag = null;      // { m, i } — the point being dragged
     function setExTool(tool) {
       cancelDraw();
+      exEditSel = null;
       const it = exItems.find(i => i.id === exItemId);
+      if (tool === "edit") { exTool = exTool === "edit" ? (it ? it.tool : null) : "edit"; exRenderItems(); exUpdateBar(); exDrawShapes(); return; }
       if (tool !== "scale" && it) {
         const ok = it.custom ? true : toolsFor(it.unit).includes(tool);
         if (!ok) { toast(`${it.name} is priced per ${unitLabel(it.unit).toLowerCase()}, so it can't use ${TOOL_LABEL[tool]}.`); return; }
@@ -2365,7 +2401,7 @@
       exRenderItems(); exUpdateBar(); exDrawShapes();
     }
     function setExItem(id) {
-      cancelDraw();
+      cancelDraw(); exEditSel = null;
       exItemId = id;
       const it = exItems.find(i => i.id === id);
       exTool = it ? it.tool : null;
@@ -2377,7 +2413,7 @@
       $("exTools").querySelectorAll(".tool").forEach(b => {
         const t = b.dataset.tool;
         b.classList.toggle("on", exTool === t);
-        b.disabled = t !== "scale" && !!it && !it.custom && !toolsFor(it.unit).includes(t);
+        b.disabled = t !== "scale" && t !== "edit" && !!it && !it.custom && !toolsFor(it.unit).includes(t);
       });
       $("exItems").innerHTML = exItems.length ? exItems.map((i, n) => {
         const q = exItemQty(i);
@@ -2402,6 +2438,9 @@
           if (!words.every(w => hay.includes(w))) return null;
           let sc = SITE_CATS.has(c.category) ? 3 : 0;
           words.forEach(w => { if (c.name.toLowerCase().startsWith(w)) sc += 4; else if (c.name.toLowerCase().includes(w)) sc += 2; });
+          const nm = c.name.toLowerCase(), ql = words.join(" ");
+          if (nm === ql) sc += 20; else if (nm.startsWith(ql)) sc += 8;
+          sc -= nm.split(/\s+/).length * 0.1;   // shorter names win ties
           return [sc, c];
         }).filter(Boolean).sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).slice(0, 30).map(x => x[1]);
     }
@@ -2431,10 +2470,10 @@
     }
     function exAddItem(c) {
       const tools = toolsFor(c.unit);
-      const wallish = /wall|retaining|enclosure|gabion/i.test(c.name) && tools.includes("wall");
+      const wallish = /wall|retaining|enclosure|gabion|block fence/i.test(c.name) && tools.includes("wall");
       const it = { id: nextId++, name: c.name, csi: c.csi, unit: c.unit, unitCost: c.cost, category: c.category,
                    tool: wallish ? "wall" : tools[0], color: EX_COLORS[exItems.length % EX_COLORS.length],
-                   life: 15, basisId: defaultBasisId(), custom: false, lastHeight: null };
+                   life: /camera/i.test(c.name) ? 5 : 15, basisId: defaultBasisId(), custom: false, lastHeight: null };
       exItems.push(it);
       exSearch.value = ""; exResults.classList.add("hidden"); exSearch.blur();
       setExItem(it.id); exChanged();
@@ -2491,12 +2530,37 @@
       return Math.abs(p[0] - last[0]) > Math.abs(p[1] - last[1]) ? [p[0], last[1]] : [last[0], p[1]];
     }
 
+    function exDeleteSel() {
+      const m = exEditSel && exMeas.find(x => x.id === exEditSel.mid); if (!m) return;
+      if (m.kind === "count" && exEditSel.pi !== undefined && m.pts.length > 1) m.pts.splice(exEditSel.pi, 1);
+      else exMeas = exMeas.filter(x => x !== m);
+      exEditSel = null; exChanged();
+    }
+    window.addEventListener("mousemove", e => {
+      if (!exDrag || !exView) return;
+      exDrag.m.pts[exDrag.i] = toPage(e); exDrag.moved = true; exDrawShapes();
+    });
+    window.addEventListener("mouseup", () => { if (!exDrag) return; const moved = exDrag.moved; exDrag = null; if (moved) exChanged(); });
     function wireExSvg(svg) {
-      svg.classList.toggle("drawing", !!exTool);
+      svg.classList.toggle("drawing", !!exTool && exTool !== "edit");
+      svg.classList.toggle("editing", exTool === "edit");
+      svg.addEventListener("mousedown", e => {
+        if (exTool !== "edit" || e.button !== 0) return;
+        const h = e.target.closest("[data-h]"), shape = e.target.closest("[data-mid]");
+        if (h) { const m = exMeas.find(x => x.id === +h.dataset.hm); if (m) { exDrag = { m, i: +h.dataset.h }; e.preventDefault(); } return; }
+        if (shape) {
+          const m = exMeas.find(x => x.id === +shape.dataset.mid); if (!m) return;
+          exEditSel = { mid: m.id, pi: shape.dataset.pi !== undefined ? +shape.dataset.pi : undefined };
+          if (m.kind === "count" && shape.dataset.pi !== undefined) exDrag = { m, i: +shape.dataset.pi };   // count marks drag right away
+          e.preventDefault(); exDrawShapes(); exUpdateBar(); return;
+        }
+        exEditSel = null; exDrawShapes(); exUpdateBar();
+      });
       svg.addEventListener("mousemove", e => { if (!draw) return; mouse = constrain(toPage(e), e); exDrawShapes(); });
       svg.addEventListener("mouseleave", () => { mouse = null; if (draw) exDrawShapes(); });
       svg.addEventListener("click", e => {
         if (e.target.closest(".ex-pop") || document.querySelector(".ex-pop")) return;
+        if (exTool === "edit") return;
         if (!exTool) { toast("Pick an item (or press S to set the scale) first."); return; }
         const p = constrain(toPage(e), e);
         if (exTool === "scale") {
@@ -2625,7 +2689,7 @@
     function exDrawShapes() {
       if (!exView || !exDoc) return;
       const svg = exView.svg, k = 1 / exView.scale;    // k = page units per screen pixel
-      svg.classList.toggle("drawing", !!exTool);
+      svg.classList.toggle("drawing", !!exTool && exTool !== "edit"); svg.classList.toggle("editing", exTool === "edit");
       const upf = exScale();
       // A solid tag in the item's color with white text, sized to stay readable at any zoom
       const label = (x, y, text, color) => {
@@ -2656,6 +2720,16 @@
         }
         out += `</g>`;
       }
+      // Edit tool: the picked measurement gets square handles at its points
+      if (exTool === "edit" && exEditSel) {
+        const m = exMeas.find(x => x.id === exEditSel.mid && x.docId === exDoc.id && x.page === exDoc.page);
+        if (m) {
+          const it = exItems.find(i => i.id === m.itemId), c = it ? it.color : "#111827", hs = 9 * k;
+          if (m.kind === "area") out += `<polygon points="${ptsAttr(m.pts)}" fill="none" stroke="#fff" stroke-width="${1.5 * k}" stroke-dasharray="${5 * k} ${4 * k}" pointer-events="none"/>`;
+          if (m.kind !== "count") m.pts.forEach((p, i) => out += `<rect data-h="${i}" data-hm="${m.id}" x="${p[0] - hs / 2}" y="${p[1] - hs / 2}" width="${hs}" height="${hs}" fill="#fff" stroke="${c}" stroke-width="${2.5 * k}"/>`);
+          else if (exEditSel.pi !== undefined && m.pts[exEditSel.pi]) { const p = m.pts[exEditSel.pi]; out += `<circle cx="${p[0]}" cy="${p[1]}" r="${11 * k}" fill="none" stroke="#111827" stroke-width="${2.5 * k}" pointer-events="none"/>`; }
+        }
+      }
       // Scale line already set on this page (shown faintly)
       // In-progress shape
       if (draw && draw.pts.length) {
@@ -2685,6 +2759,8 @@
       else if (k === "c") setExTool("count");
       else if (k === "w") setExTool("wall");
       else if (k === "s") setExTool("scale");
+      else if (k === "e") setExTool("edit");
+      else if ((k === "delete" || k === "backspace") && exTool === "edit" && exEditSel) { e.preventDefault(); exDeleteSel(); }
       else if (k === "enter" && draw) { e.preventDefault(); finishDraw(); }
       else if (k === "backspace" && draw) { e.preventDefault(); draw.pts.pop(); if (!draw.pts.length) draw = null; exDrawShapes(); }
       else if (k === "escape") { if (draw) cancelDraw(); else setExItem(null); }
@@ -2737,25 +2813,68 @@
     }
 
     // Exterior items become Takeoffs lines (kept in sync)
+    // Lines the Exterior tab adds on its own, from the measured square feet (each can be removed and recovered)
+    const EX_AUTO = [
+      { key: "storm", csi: "334233500030", label: "Stormwater management", from: "concrete & asphalt",
+        test: it => isConcreteArea(it) || isAsphaltArea(it) },
+      { key: "sprinkler", csi: "328423100900", label: "Lawn sprinkler system", from: "grass",
+        test: it => /sod|grass|lawn|seed/i.test(it.name) && !/artificial|turf/i.test(it.name) }
+    ];
+    const isConcreteArea = it => /^Concrete (Sidewalk|Paving)/.test(it.name) || (it.custom && /concrete/i.test(it.name) && it.tool === "area");
+    const isAsphaltArea = it => /^Asphalt Paving/.test(it.name) || (it.custom && /asphalt/i.test(it.name) && it.tool === "area");
+    function exAreaSF(it) { return exMeas.filter(m => m.itemId === it.id && m.kind === "area").reduce((s, m) => s + (measSize(m) || 0), 0); }
+    function exAutoLines() {
+      return EX_AUTO.map(a => {
+        const c = CATALOG.find(x => x.csi === a.csi); if (!c) return null;
+        const byBasis = new Map();
+        exItems.filter(a.test).forEach(it => { const sf = exAreaSF(it); if (sf > 0) byBasis.set(it.basisId ?? null, (byBasis.get(it.basisId ?? null) || 0) + sf); });
+        const sf = [...byBasis.values()].reduce((x, y) => x + y, 0);
+        return { ...a, c, byBasis, sf, off: !!exAutoOff[a.key] };
+      }).filter(Boolean);
+    }
     function syncExteriorTakeoffs() {
       takeoffs = takeoffs.filter(t => t.source !== "exterior");
       for (const it of exItems) {
         if (!it.basisId || !bases.some(b => b.id === it.basisId)) it.basisId = defaultBasisId();
         const q = exItemQty(it);
-        if (!it.basisId || q.qty <= 0) continue;
-        takeoffs.push({ id: "ex" + it.id, source: "exterior", extItemId: it.id, csi: it.csi, name: it.name, unit: it.unit,
-                        unitCost: it.unitCost, qty: q.qty, total: q.qty * it.unitCost, basisId: it.basisId, life: it.life, category: it.category });
+        if (q.qty <= 0) continue;
+        const area = it.tool === "area" ? exAreaSF(it) : null;
+        takeoffs.push({ id: "ex" + it.id, source: "exterior", extItemId: it.id, csi: it.csi, name: it.name, unit: it.unit, suppress: (it.suppress ||= []),
+                        unitCost: it.unitCost, qty: q.qty, areaSF: area || undefined, total: q.qty * it.unitCost, basisId: it.basisId, life: it.life, category: it.category });
+      }
+      for (const a of exAutoLines()) {
+        if (a.off) continue;
+        for (const [basisId, sf] of a.byBasis) {
+          const qty = Math.round(sf / (SF_PER[a.c.unit] || 1) * 100) / 100;
+          takeoffs.push({ id: `exa-${a.key}-${basisId}`, source: "exterior", auto: a.key, csi: a.c.csi, name: a.c.name, unit: a.c.unit,
+                          unitCost: a.c.cost, qty, total: qty * a.c.cost, basisId, life: 15, category: a.c.category });
+        }
       }
     }
+    function renderExAuto() {
+      const el = $("exAuto"); if (!el) return;
+      const rows = exAutoLines().filter(a => a.sf > 0);
+      const cams = exItems.filter(it => /^Security Camera Additional/.test(it.name) && exItemQty(it).qty > 0);
+      const sys = CATALOG.find(x => x.name === "Security Camera System");
+      if (!rows.length && !cams.length) { el.innerHTML = ""; return; }
+      el.innerHTML = `<div class="ex-auto"><b>Added automatically</b>
+        ${rows.map(a => `<div class="ex-auto-row ${a.off ? "off" : ""}"><span>${esc(a.label)} <span class="csi">· ${fmt(a.sf)} SF of ${a.from} × ${money2(a.c.cost)}/${esc(unitLabel(a.c.unit)).toLowerCase()}</span></span>
+          <b>${a.off ? "Removed" : money2(a.sf / (SF_PER[a.c.unit] || 1) * a.c.cost)}</b>
+          <button class="btn small" data-auto="${a.key}">${a.off ? "Recover" : "Remove"}</button></div>`).join("")}
+        ${cams.length && sys ? `<div class="ex-auto-row ${exAutoOff.camsys ? "off" : ""}"><span>Surveillance system <span class="csi">· one for all ${fmt(cams.reduce((s, it) => s + exItemQty(it).qty, 0))} cameras</span></span>
+          <b>${exAutoOff.camsys ? "Removed" : money2(sys.cost)}</b><button class="btn small" data-auto="camsys">${exAutoOff.camsys ? "Recover" : "Remove"}</button></div>` : ""}
+        <div class="csi" style="margin-top:4px">Grading and gravel base (concrete, asphalt) and drip irrigation (mulch) are added 1:1 under each item on Takeoffs.</div></div>`;
+      el.querySelectorAll("[data-auto]").forEach(b => b.onclick = () => { exAutoOff[b.dataset.auto] = !exAutoOff[b.dataset.auto]; exChanged(); });
+    }
     function exChanged() {
-      exRenderItems(); exDrawShapes(); exUpdateBar(); renderExTally(); exRenderDocs();
+      exRenderItems(); exDrawShapes(); exUpdateBar(); renderExTally(); renderExAuto(); exRenderDocs();
       syncExteriorTakeoffs(); renderTakeoffs(); updateChrome();
     }
     // Keep the basis choices current when bases change
     const _renderBasesOrig = renderBases;
     renderBases = function () { _renderBasesOrig(); if (typeof exItems !== "undefined") { syncExteriorTakeoffs(); renderExTally(); renderTakeoffs(); } };
     window.addEventListener("resize", () => { if (exDoc && document.querySelector(".panel.active #exWrap")) exRenderPage(); });
-    renderExTally();
+    renderExTally(); renderExAuto();
 
 
     // ---------- Electrical: pin breakers on panel photos ----------
@@ -3117,7 +3236,24 @@
     let capChoice = "allow";        // when the dep adj is over 100% and segregated goes past 40%
     let daModelBase = "subtotal";   // compare against the SF model's subtotal (before fees) or its total
     let sfManual = {};              // SF-model $/SF typed over what the PDF gave
-    const LOCATION_FACTOR = 1;      // City Cost Index: to be added
+    // Location adjustment: RSMeans City Cost Index, looked up by the first 3 digits of the ZIP (Total index ÷ 100)
+    function zipOf() {
+      const z = ($("zip").value.match(/\d{5}/) || [])[0] || ($("address").value.match(/\b(\d{5})(?:-\d{4})?\s*$/) || [])[1] || "";
+      return z;
+    }
+    function cciLookup() {
+      const z = zipOf(); if (!z) return null;
+      const row = (window.CCI || {})[z.slice(0, 3)];
+      return row ? { zip: z, city: row[0], st: row[1], mat: row[2], inst: row[3], total: row[4], f: row[4] / 100 } : { zip: z, missing: true };
+    }
+    const locFactor = () => { const c = cciLookup(); return c && !c.missing ? c.f : 1; };
+    const locLabel = () => { const c = cciLookup(); return !c ? "Enter the ZIP on Overview" : c.missing ? `ZIP ${c.zip} not in the ${window.CCI_YEAR || ""} index` : `${c.city}, ${c.st} · ZIP ${c.zip.slice(0, 3)} · CCI ${c.total}`; };
+    const locPct = () => { const c = cciLookup(); return c && !c.missing ? (c.f * 100).toFixed(1) + "%" : "100%"; };
+    function updateZipHint() {
+      const c = cciLookup(), h = $("zipHint"); if (!h) return;
+      h.innerHTML = !c ? "Sets the location adjustment (City Cost Index)" : c.missing ? `<span style="color:#e5484d">Not in the ${window.CCI_YEAR} City Cost Index. Location stays at 100%.</span>` : `Location adjustment <b>${(c.f * 100).toFixed(1)}%</b> · ${esc(c.city)}, ${c.st} (CCI ${c.total})`;
+    }
+    ["zip", "address"].forEach(id => $(id).addEventListener("input", () => { updateZipHint(); if (typeof renderDepAdj === "function") renderDepAdj(); updateChrome(); }));
     const HISTORICAL_FACTOR = 1;    // historical index: left off for now
     $("daReconcile").addEventListener("input", () => { renderDepAdj(); updateChrome(); });
 
@@ -3221,7 +3357,7 @@
       const ind = indirectCalc(dep, trade);
       const hard = dep - ind.pool;
       const ratio = hard > 0 ? ind.pool / hard : 0;
-      const r = { dep, sf, rsPSF, usedKey, sfv: v, reconcile, location: LOCATION_FACTOR, historical: HISTORICAL_FACTOR, missing, ok: !missing.length,
+      const r = { dep, sf, rsPSF, usedKey, sfv: v, reconcile, location: locFactor(), historical: HISTORICAL_FACTOR, missing, ok: !missing.length,
                   lines, ind, trade, hard, ratio };
       const isEst = l => l.type === "Estimate";
       r.estRaw = sum(lines.filter(isEst));
@@ -3231,10 +3367,10 @@
       const finish = l => { l.indirect = l.direct === null ? null : l.direct * ratio; l.tot = l.direct === null ? null : l.direct + l.indirect; };
       if (!r.ok) { lines.forEach(l => { l.adj = l.type === "Actual" ? 1 : null; l.direct = l.type === "Actual" ? l.total : null; finish(l); }); return r; }
       r.rsCost = sf * rsPSF;
-      r.adjRS = r.rsCost * LOCATION_FACTOR * HISTORICAL_FACTOR * reconcile;
+      r.adjRS = r.rsCost * r.location * HISTORICAL_FACTOR * reconcile;
       r.depAdjRaw = r.adjRS > 0 ? r.leftToEstimate / r.adjRS : 0;
       r.sysFactor = rsPSF ? (hard / sf) / rsPSF : 1;
-      const adjAt = d => LOCATION_FACTOR * HISTORICAL_FACTOR * d;
+      const adjAt = d => r.location * HISTORICAL_FACTOR * d;
       const estShort = sum(lines.filter(l => isEst(l) && l.life > 0));
       const segAt = d => (r.actualShort + estShort * adjAt(d)) * (1 + ratio) / dep;
       r.segAtRaw = segAt(r.depAdjRaw);
@@ -3279,7 +3415,7 @@
         <table class="calc">
         <tr><td></td><td>Property size <span class="sub">Total sq ft on Overview</span></td><td class="n">${r.sf ? fmt(r.sf) + " SF" : "—"}</td></tr>
         <tr><td class="op">×</td><td>RSMeans cost per SF <span class="sub">${r.usedKey === "subtotal" ? "Subtotal, before contractor and architect fees" : "Total, including fees"}${rsModel ? " · " + esc(rsModel.file) : ""}</span></td><td class="n">${r.rsPSF ? money2(r.rsPSF) : "—"}</td></tr>
-        <tr><td class="op">×</td><td>Location adjustment <span class="sub">City Cost Index</span></td><td class="n pending">100% · to come</td></tr>
+        <tr><td class="op">×</td><td>Location adjustment <span class="sub">City Cost Index · ${esc(locLabel())}</span></td><td class="n ${cciLookup() && !cciLookup().missing ? "" : "pending"}">${locPct()}</td></tr>
         <tr><td class="op">×</td><td>Historical adjustment</td><td class="n pending">100% · left off for now</td></tr>
         <tr><td class="op">×</td><td>Reconcile adjustment</td><td class="n">${pctS(r.reconcile)}</td></tr>
         <tr class="res"><td class="op">=</td><td>Adjusted RSMeans cost</td><td class="n">${r.ok ? money(r.adjRS) : "—"}</td></tr></table>`;
@@ -3320,7 +3456,7 @@
       }
 
       $("daAdj").innerHTML = `<table class="calc">
-        <tr><td></td><td>Location adjustment</td><td class="n pending">100%</td></tr>
+        <tr><td></td><td>Location adjustment <span class="sub">${esc(locLabel())}</span></td><td class="n ${cciLookup() && !cciLookup().missing ? "" : "pending"}">${locPct()}</td></tr>
         <tr><td class="op">×</td><td>Historical adjustment</td><td class="n pending">100%</td></tr>
         <tr><td class="op">×</td><td>Depreciation adjustment</td><td class="n">${pctS(r.depAdj)}</td></tr>
         <tr class="res"><td class="op">=</td><td>Adjustment factor, short-life estimates <span class="sub">Applied line by line to estimated 5, 7 and 15-year items. Actual costs aren't adjusted.</span></td><td class="n">${r.adjFactor.toFixed(3)}</td></tr>
@@ -3354,7 +3490,7 @@
       const pctS = v => (v * 100).toFixed(1) + "%";
       $("ucdHead").innerHTML = r.ok
         ? `<div class="da-big" style="gap:18px"><div class="pct" style="font-size:40px">${r.adjFactor.toFixed(3)}</div>
-            <div class="eq">Short-life estimates × <b>${r.adjFactor.toFixed(3)}</b> (location 100% × historical 100% × depreciation adjustment ${pctS(r.depAdj)}).<br>
+            <div class="eq">Short-life estimates × <b>${r.adjFactor.toFixed(3)}</b> (location ${locPct()} × historical 100% × depreciation adjustment ${pctS(r.depAdj)}).<br>
             Plumbing, HVAC and roofing × <b>${r.sysFactor.toFixed(3)}</b> (building systems factor). Actual costs and electrical's building share stay as they are.<br>
             Indirect = direct × <b>${pctS(r.ratio)}</b> (Schedule 3 pool ÷ hard costs).</div></div>`
         : `<div class="card" style="text-align:left;margin-top:0"><b>The adjustment factor isn't ready yet</b>Add ${r.missing.join(", ")}. Lines show below without it.</div>`;
@@ -4034,7 +4170,7 @@
         <h3>Sources of data</h3>
         <ul>
           <li>RSMeans construction cost data (Gordian)${release ? `: ${E(release)}` : ""}, used for unit costs of each component and for the square-foot model of the building.</li>
-          <li>Location (City Cost Index) and historical cost adjustments: applied at 100% in this study.</li>
+          <li>${(() => { const c = cciLookup(); return c && !c.missing ? `RSMeans City Cost Index (${window.CCI_YEAR}) for ${E(c.city)}, ${E(c.st)} (ZIP ${E(c.zip.slice(0, 3))}xx): total index ${c.total}, applied as a ${(c.f * 100).toFixed(1)}% location adjustment to the national-average square-foot model. Historical cost adjustment: applied at 100%.` : "Location (City Cost Index) and historical cost adjustments: applied at 100% in this study."; })()}</li>
           <li>Purchase documents${docList.length ? `: ${E(docList.join(", "))}` : ""}.</li>
           <li>${E(F("siteVisitType") || "Site inspection")}${visitDate ? ` on ${isoToUS(visitDate)}` : ""}${F("inspector") ? ` by ${E(F("inspector"))}` : ""}.</li>
           <li>IRS Cost Segregation Audit Techniques Guide (Publication 5653); Rev. Proc. 87-56; IRC §§168, 1245 and 1250.</li>
@@ -4177,7 +4313,7 @@
     // ---------- Autosave (in this browser) ----------
     // Every change is saved a moment later: boxes, highlights, bases, takeoffs, exterior, electrical, dep adj,
     // plus the PDFs and photos themselves. Reopening the page picks up where you left off.
-    const SAVE_FIELDS = ["studyNumber", "taxpayerEntity", "letterAddressee", "address", "propertyType", "customPropertyType",
+    const SAVE_FIELDS = ["studyNumber", "taxpayerEntity", "letterAddressee", "address", "zip", "propertyType", "customPropertyType",
       "shortTermRental", "assetClass", "customAssetClass", "buildingLife", "totalSqft", "lotSize", "stories", "yearBuilt",
       "propertyDescription", "improvementDetails", "parcelNumber", "purchasePrice", "landValue", "acquisitionDate",
       "inServiceDate", "priorDepr", "workpaperNotes", "siteVisitType", "inspector", "visitDate", "elAmpCustom", "daReconcile",
@@ -4200,7 +4336,7 @@
       const fields = {};
       SAVE_FIELDS.forEach(id => { const el = $(id); if (el) fields[id] = el.type === "checkbox" ? el.checked : el.value; });
       return JSON.parse(JSON.stringify({
-        v: 1, fields, findings, lastAuto, nextId, capChoice, rsModel, daModelBase, sfManual, indirect, deletedTakeoffs, elAmps, elLife, exItems, exMeas, elPins,
+        v: 1, fields, findings, lastAuto, nextId, capChoice, rsModel, daModelBase, sfManual, indirect, deletedTakeoffs, exAutoOff, elAmps, elLife, exItems, exMeas, elPins,
         bases: bases.map(({ _auto, manual, ...b }) => ({ ...b, manual: [...manual] })),
         takeoffs: takeoffs.filter(t => t.source !== "exterior"),
         docs: docs.map(d => ({ id: d.id, name: d.name, numPages: d.numPages, lastSupport: d.lastSupport })),
@@ -4269,7 +4405,7 @@
       if (st.indirect) indirect = { rules: st.indirect.rules || C1_STANDARD.map(r => ({ ...r, on: true })), invoices: st.indirect.invoices || [], docOnly: !!st.indirect.docOnly };
       elAmps = st.elAmps ?? 20; elLife = st.elLife || "5";
       bases = (st.bases || []).map(b => ({ ...b, manual: new Set(b.manual || []) }));
-      takeoffs = st.takeoffs || []; exItems = st.exItems || []; exMeas = st.exMeas || []; elPins = st.elPins || [];
+      takeoffs = st.takeoffs || []; exItems = st.exItems || []; exMeas = st.exMeas || []; exAutoOff = st.exAutoOff || {}; elPins = st.elPins || [];
       for (const d of st.docs || []) {
         const f = await getFile(d.id); if (!f || !window.pdfjsLib) continue;
         try { docs.push({ ...d, file: f, stored: true, pdf: await openPdfBlob(f) }); } catch (e) { console.error(e); }
@@ -4309,7 +4445,7 @@
     (async () => {
       try { await restore(); } catch (e) { console.error(e); }
       try { sigData = (await idb("kv", "readonly", s => s.get("signature"))) || null; } catch {}
-      if (!$("firmName").value.trim()) $("firmName").value = "Vista Cost Segregation";
+      if (!$("firmName").value.trim()) $("firmName").value = "Vista Cost Segregation"; updateZipHint();
       renderReview();
       restoring = false;
       try { await openDb(); setSaveState(docs.length || bases.length || takeoffs.length ? "✓ Saved" : ""); }

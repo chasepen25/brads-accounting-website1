@@ -18,7 +18,7 @@ const TYPES = {
   ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"
 };
 // Only these files are ever served; server code and the database never are.
-const APP_FILES = new Set(["/index.html", "/vendor/pdf.min.js", "/vendor/pdf.worker.min.js", "/vendor/rsmeans-catalog.js", "/vendor/space-grotesk.woff2"]);
+const APP_FILES = new Set(["/index.html", "/vendor/pdf.min.js", "/vendor/pdf.worker.min.js", "/vendor/rsmeans-catalog.js", "/vendor/cci-2026.js", "/vendor/space-grotesk.woff2"]);
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
