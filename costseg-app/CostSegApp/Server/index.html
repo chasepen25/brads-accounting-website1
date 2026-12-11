@@ -89,6 +89,9 @@
       font: inherit; font-size: 12px; color: #c9d2de; cursor: pointer; white-space: nowrap;
       background: #ffffff10; border: 1px solid #ffffff22; border-radius: 7px; padding: 6px 11px;
     }
+    .top-addr { text-align: right; margin-right: 10px; max-width: 46vw; }
+    .top-addr b { display: block; color: #fff; font-size: 16px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top-addr span { display: block; color: #d9a441; font-size: 11.5px; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .save-state { font-size: 12px; color: #ffffff99; margin-right: 4px; white-space: nowrap; }
     .save-state.err { color: #fca5a5; }
     .theme-btn:hover { background: #ffffff1c; color: #fff; }
@@ -109,6 +112,7 @@
 
     main { padding: 30px 32px 60px; max-width: 1240px; margin: 0 auto; }
     main:has(.panel.wide.active) { max-width: 1680px; }
+    main:has(.panel.active #exWrap:not(.hidden)) { max-width: none; padding-left: 16px; padding-right: 16px; }
 
     /* Overview: workpapers left, details + bases right */
     .combo { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 22px; align-items: start; margin-top: 8px; }
@@ -166,6 +170,12 @@
     input.rowqty { width: 72px; text-align: right; padding: 4px 6px; font: inherit; font-size: 13px; border: 1px solid var(--line2); border-radius: 5px; background: var(--paper); color: var(--ink); }
     button.plus1 { border: 1px solid var(--line2); background: var(--paper); color: var(--ink2); border-radius: 5px; padding: 2px 7px; cursor: pointer; margin-left: 4px; font-size: 13px; }
     .auto-tag { font-size: 11px; color: var(--muted); }
+    table.to-lines tr.gi td:first-child { box-shadow: inset 4px 0 0 var(--gc); }
+    table.to-lines tr.kind-row td { background: color-mix(in srgb, var(--gc) 13%, transparent); font-weight: 600; font-size: 12.5px; border-top: 1px solid var(--line); box-shadow: none; }
+    table.to-lines tr.kind-row td:first-child { box-shadow: inset 4px 0 0 var(--gc); }
+    .kind-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--gc); margin-right: 7px; vertical-align: 0; }
+    td.row-acts { white-space: nowrap; text-align: right; }
+    select.hist { width: 34px; padding: 2px; font-size: 12px; border: 1px solid var(--line2); border-radius: 5px; background: var(--paper); color: var(--ink2); cursor: pointer; margin-right: 4px; }
     tr.child td:nth-child(2) { padding-left: 22px; }
     .field input, .field select, .field textarea {
       font: inherit; font-size: 14px; color: var(--ink); width: 100%;
@@ -453,8 +463,8 @@
     .rs-file button:hover { color: #e5484d; }
 
     /* Exterior */
-    .ex-wrap { display: grid; grid-template-columns: 290px 1fr; gap: 16px; margin-top: 16px; align-items: start; }
-    .ex-panel { position: sticky; top: 46px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px; max-height: calc(100vh - 60px); overflow-y: auto; }
+    .ex-wrap { display: grid; grid-template-columns: 270px 1fr; gap: 12px; margin-top: 16px; align-items: start; }
+    .ex-panel { position: sticky; top: 40px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px; max-height: calc(100vh - 60px); overflow-y: auto; }
     .ex-panel h4 { margin: 14px 0 8px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
     .ex-panel h4:first-child { margin-top: 0; }
     .tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
@@ -491,7 +501,10 @@
     .ex-bar .scale-ok { color: var(--good); font-weight: 600; }
     .ex-bar .scale-no { color: #e5484d; font-weight: 600; }
     .ex-hint { margin-left: auto; color: var(--muted); font-size: 12px; }
-    .ex-stage { position: relative; overflow: auto; max-height: calc(100vh - 150px); background: #6b7280; }
+    .ex-stage { position: relative; overflow: auto; height: calc(100vh - 96px); min-height: 420px; background: #6b7280; overscroll-behavior: contain; }
+    #exDrop.compact { padding: 10px 14px; }
+    #exDrop.compact small { display: none; }
+    .ex-live { font-weight: 700; color: var(--ink); }
     .ex-page { position: relative; margin: 0 auto; background: #fff; }
     .ex-page canvas { display: block; }
     .ex-page svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -567,6 +580,7 @@
         <div class="brand-word"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 92" role="img" aria-label="Vista Cost Segregation"><circle cx="191" cy="24" r="13" fill="#d9a441"/><path d="M0 78 L28 50 L52 62 L92 18 L120 40 L140 30 L170 52 L200 22 L228 44 L260 30 L260 78 Z" fill="#22324a"/><path d="M0 78 L40 58 L70 66 L104 44 L132 58 L160 46 L196 64 L226 52 L260 62 L260 78 Z" fill="#2c3f5c"/><g transform="translate(24.7 74)"><path d="M41.46 -42.48V-41.28Q40.14 -40.68 38.58 -38.91Q37.019999999999996 -37.14 35.76 -33.54L23.58 0.06Q22.98 0.0 22.29 -0.03Q21.599999999999998 -0.06 20.939999999999998 -0.06Q20.279999999999998 -0.06 19.589999999999996 -0.03Q18.9 0.0 18.3 0.06L2.82 -37.44Q1.98 -39.6 0.99 -40.41Q0.0 -41.22 -0.84 -41.28V-42.48Q1.14 -42.42 3.8099999999999996 -42.36Q6.4799999999999995 -42.3 9.18 -42.3Q12.12 -42.3 14.669999999999998 -42.36Q17.22 -42.42 18.779999999999998 -42.48V-41.28Q16.86 -41.22 15.809999999999999 -40.86Q14.76 -40.5 14.61 -39.45Q14.459999999999999 -38.4 15.299999999999999 -36.24L26.16 -9.06L24.84 -7.38L32.4 -28.14Q34.14 -33.0 34.2 -35.849999999999994Q34.26 -38.699999999999996 32.94 -39.959999999999994Q31.619999999999997 -41.22 29.22 -41.28V-42.48Q31.38 -42.42 33.15 -42.36Q34.92 -42.3 36.9 -42.3Q38.16 -42.3 39.36 -42.36Q40.559999999999995 -42.42 41.46 -42.48Z M69.48 -42.48V-41.28Q67.62 -41.22 66.66 -40.83Q65.7 -40.44 65.4 -39.39Q65.1 -38.339999999999996 65.1 -36.12V-6.359999999999999Q65.1 -4.2 65.42999999999999 -3.12Q65.75999999999999 -2.04 66.69 -1.68Q67.62 -1.3199999999999998 69.48 -1.2V0.0Q67.8 -0.12 65.19 -0.15Q62.58 -0.18 59.94 -0.18Q56.879999999999995 -0.18 54.17999999999999 -0.15Q51.48 -0.12 49.86 0.0V-1.2Q51.72 -1.3199999999999998 52.65 -1.68Q53.58 -2.04 53.91 -3.12Q54.24 -4.2 54.24 -6.359999999999999V-36.12Q54.24 -38.339999999999996 53.91 -39.39Q53.58 -40.44 52.65 -40.83Q51.72 -41.22 49.86 -41.28V-42.48Q51.48 -42.42 54.17999999999999 -42.36Q56.879999999999995 -42.3 59.94 -42.3Q62.58 -42.3 65.19 -42.36Q67.8 -42.42 69.48 -42.48Z M96.11999999999999 -43.26Q99.83999999999999 -43.26 101.88 -42.51Q103.91999999999999 -41.76 105.35999999999999 -40.92Q106.07999999999998 -40.5 106.52999999999999 -40.29Q106.97999999999999 -40.08 107.39999999999999 -40.08Q107.99999999999999 -40.08 108.26999999999998 -40.739999999999995Q108.53999999999999 -41.4 108.72 -42.72H110.1Q110.03999999999999 -41.519999999999996 109.94999999999999 -39.9Q109.85999999999999 -38.28 109.82999999999998 -35.61Q109.79999999999998 -32.94 109.79999999999998 -28.56H108.41999999999999Q108.17999999999999 -31.799999999999997 106.91999999999999 -34.8Q105.66 -37.8 103.47 -39.78Q101.27999999999999 -41.76 98.1 -41.76Q95.33999999999999 -41.76 93.53999999999999 -40.23Q91.74 -38.699999999999996 91.74 -35.879999999999995Q91.74 -33.6 92.88 -31.95Q94.02 -30.299999999999997 96.32999999999998 -28.619999999999997Q98.63999999999999 -26.939999999999998 102.17999999999999 -24.48Q104.99999999999999 -22.619999999999997 107.22 -20.759999999999998Q109.44 -18.9 110.78999999999999 -16.56Q112.13999999999999 -14.219999999999999 112.13999999999999 -10.92Q112.13999999999999 -6.96 109.97999999999999 -4.35Q107.82 -1.74 104.28 -0.45Q100.74 0.84 96.53999999999999 0.84Q92.63999999999999 0.84 90.32999999999998 0.12Q88.02 -0.6 86.39999999999999 -1.38Q85.08 -2.2199999999999998 84.35999999999999 -2.2199999999999998Q83.75999999999999 -2.2199999999999998 83.49 -1.5599999999999998Q83.22 -0.8999999999999999 83.03999999999999 0.42H81.66Q81.77999999999999 -1.08 81.80999999999999 -3.09Q81.83999999999999 -5.1 81.86999999999999 -8.28Q81.89999999999999 -11.459999999999999 81.89999999999999 -16.38H83.27999999999999Q83.52 -12.299999999999999 84.63 -8.76Q85.74 -5.22 88.04999999999998 -3.03Q90.35999999999999 -0.84 94.19999999999999 -0.84Q96.35999999999999 -0.84 97.97999999999999 -1.5599999999999998Q99.6 -2.28 100.56 -3.6899999999999995Q101.52 -5.1 101.52 -7.14Q101.52 -9.66 100.38 -11.52Q99.24 -13.379999999999999 97.25999999999999 -15.03Q95.27999999999999 -16.68 92.63999999999999 -18.36Q89.82 -20.22 87.35999999999999 -22.14Q84.89999999999999 -24.06 83.42999999999999 -26.43Q81.96 -28.799999999999997 81.96 -32.16Q81.96 -36.0 83.94 -38.46Q85.91999999999999 -40.92 89.19 -42.09Q92.46 -43.26 96.11999999999999 -43.26Z M161.16 -42.48Q160.92 -39.18 160.82999999999998 -36.120000000000005Q160.73999999999998 -33.06 160.73999999999998 -31.439999999999998Q160.73999999999998 -30.119999999999997 160.79999999999998 -28.979999999999997Q160.85999999999999 -27.84 160.92 -27.0H159.54Q158.33999999999997 -32.339999999999996 156.65999999999997 -35.42999999999999Q154.98 -38.519999999999996 152.85 -39.81Q150.72 -41.1 148.26 -41.1H147.54V-6.84Q147.54 -4.38 148.05 -3.1799999999999997Q148.56 -1.98 149.97 -1.5899999999999999Q151.38 -1.2 154.07999999999998 -1.2V0.0Q152.1 -0.06 148.76999999999998 -0.12Q145.44 -0.18 141.83999999999997 -0.18Q138.29999999999998 -0.18 135.18 -0.12Q132.06 -0.06 130.14 0.0V-1.2Q132.83999999999997 -1.2 134.27999999999997 -1.5899999999999999Q135.72 -1.98 136.2 -3.1799999999999997Q136.67999999999998 -4.38 136.67999999999998 -6.84V-41.1H136.01999999999998Q133.5 -41.1 131.39999999999998 -39.81Q129.29999999999998 -38.519999999999996 127.61999999999999 -35.459999999999994Q125.94 -32.4 124.67999999999999 -27.0H123.3Q123.41999999999999 -27.84 123.44999999999999 -28.979999999999997Q123.47999999999999 -30.119999999999997 123.47999999999999 -31.439999999999998Q123.47999999999999 -33.06 123.38999999999999 -36.120000000000005Q123.3 -39.18 123.05999999999999 -42.48Q125.88 -42.42 129.26999999999998 -42.36Q132.66 -42.3 136.01999999999998 -42.3Q139.38 -42.3 142.14 -42.3Q144.89999999999998 -42.3 148.28999999999996 -42.3Q151.67999999999998 -42.3 155.03999999999996 -42.36Q158.39999999999998 -42.42 161.16 -42.48Z M192.77999999999997 -42.54 207.29999999999998 -5.04Q208.2 -2.94 209.19 -2.1Q210.17999999999998 -1.26 210.95999999999998 -1.2V0.0Q209.04 -0.12 206.37 -0.15Q203.7 -0.18 200.94 -0.18Q198.05999999999997 -0.18 195.47999999999996 -0.15Q192.89999999999998 -0.12 191.33999999999997 0.0V-1.2Q194.39999999999998 -1.3199999999999998 195.23999999999998 -2.25Q196.07999999999998 -3.1799999999999997 194.88 -6.24L184.92 -33.48L186.11999999999998 -35.28L177.35999999999999 -12.66Q175.98 -9.06 175.68 -6.84Q175.38 -4.62 175.98 -3.42Q176.57999999999998 -2.2199999999999998 177.86999999999998 -1.7399999999999998Q179.15999999999997 -1.26 180.95999999999998 -1.2V0.0Q178.85999999999999 -0.12 177.08999999999997 -0.15Q175.32 -0.18 173.27999999999997 -0.18Q172.07999999999998 -0.18 170.84999999999997 -0.15Q169.61999999999998 -0.12 168.71999999999997 0.0V-1.2Q170.04 -1.44 171.39 -2.88Q172.73999999999998 -4.32 174.05999999999997 -7.859999999999999L187.55999999999997 -42.54Q188.76 -42.42 190.17 -42.42Q191.57999999999998 -42.42 192.77999999999997 -42.54ZM195.89999999999998 -17.28V-16.08H178.01999999999998L178.61999999999998 -17.28Z" fill="#ffffff"/></g><rect x="24.7" y="82" width="210.6" height="2.2" rx="1.1" fill="#d9a441"/></svg><small>COST SEGREGATION</small></div>
       </div>
       <div class="top-actions">
+        <div class="top-addr" id="topAddr"></div>
         <span class="save-state" id="saveState"></span>
         <button class="theme-btn" id="newStudy" title="Clear everything and start a new study">New study</button>
         <span class="user-name hidden" id="userName"></span>
@@ -900,8 +914,8 @@
     <div class="section">
       <h3>RSMeans square-foot estimate</h3>
       <label class="dropzone" id="rsDrop" style="margin-top:0">
-        <input type="file" id="rsFile" accept="application/pdf" hidden>
-        <b>Drag and drop the RSMeans square-foot estimate PDF here</b> or click to browse
+        <input type="file" id="rsFile" accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        <b>Drag and drop the RSMeans square-foot estimate here</b> (Excel or PDF) or click to browse
         <small>The app reads the cost per SF, the total, and the cost of each system (plumbing, HVAC, electrical…)</small>
       </label>
       <div id="rsModel"></div>
@@ -1838,6 +1852,9 @@
         if (!words.every(w => hay.includes(w))) continue;
         let score = 0;
         words.forEach(w => { if (name.startsWith(w)) score += 4; else if (name.includes(w)) score += 2; if (c.csi.startsWith(w)) score += 3; });
+        const ql = words.join(" ");
+        if (name === ql) score += 20; else if (name.startsWith(ql)) score += 8;
+        score -= name.split(/\s+/).length * 0.1;   // shorter names win ties
         scored.push([score, c]);
       }
       return scored.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).slice(0, 40).map(x => x[1]);
@@ -2017,6 +2034,21 @@
       takeoffs = takeoffs.filter(t => !t.parentId || keep.has(t.id));
     }
     const toSel = new Set();   // selected line items
+    let deletedTakeoffs = [];  // recently deleted, for Undo
+    // Each line keeps its earlier entries so a mistake can be undone
+    function remember(t) {
+      (t.history ||= []).unshift({ at: Date.now(), qty: t.qty, pctOfSF: t.pctOfSF ?? null, total: t.total, life: t.life });
+      t.history = t.history.slice(0, 20);
+    }
+    const histLabel = (t, h) => `${h.pctOfSF ? h.pctOfSF + "% of SF" : h.qty !== null && h.qty !== undefined ? (+(+h.qty).toFixed(2)).toLocaleString() + " " + unitLabel(t.unit) : money2(h.total)}${h.life !== t.life ? " · " + lifeLabel(h.life) : ""} · ${new Date(h.at).toLocaleString([], { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+    // Like items sit together under a colored band, so the eye finds them fast
+    const CAT_COLORS = { "Flooring": "#a855f7", "Cabinets & Countertops": "#f59e0b", "Appliances": "#ef4444", "Plumbing": "#3b82f6",
+      "Data & Communications": "#14b8a6", "Electrical & Power": "#eab308", "Interior Lighting": "#facc15", "Site Lighting": "#fbbf24",
+      "Window Treatments": "#ec4899", "Land Improvements": "#22c55e", "Fencing & Gates": "#84cc16", "Landscaping": "#16a34a",
+      "Millwork & Trim": "#d97706", "Wall Finishes & Panels": "#fb923c", "HVAC": "#06b6d4", "Shelving & Storage": "#b45309",
+      "Security & Surveillance": "#64748b", "Partitions": "#94a3b8", "Specialty Doors": "#8b5cf6", "Exterior & Roofing": "#0ea5e9",
+      "Kitchen & Food Service": "#f43f5e", "Recreation & Pools": "#38bdf8", "Furniture": "#c084fc", "Signs, Awnings & Canopies": "#f472b6" };
+    const catColor = c => CAT_COLORS[c] || `hsl(${[...(c || "x")].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7)} 60% 55%)`;
 
     const basisName = id => bases.find(b => b.id === id)?.name || "(removed basis)";
 
@@ -2059,28 +2091,23 @@
           <td class="n">${takeoffs.length}</td><td class="n">${money(grand)}</td><td></td></tr>
         </tbody></table>` : `<div style="color:#9ca3af;font-size:13px">Totals show here once items are added.</div>`;
 
-      // Line items, grouped by basis; each item followed by the items it brought with it
+      // Line items, grouped by basis then by kind (category), color-coded; each item followed by the items it brought with it
       const ordered = id => { const rows = takeoffs.filter(t => t.basisId === id && !t.parentId);
         return rows.flatMap(t => [t, ...takeoffs.filter(c => c.parentId === t.id)]).concat(takeoffs.filter(c => c.basisId === id && c.parentId && !takeoffs.some(p => p.id === c.parentId))); };
+      const groupsOf = id => {
+        const out = new Map();
+        ordered(id).forEach(t => { const head = t.parentId ? takeoffs.find(p => p.id === t.parentId) || t : t; const c = head.category || "Other";
+          if (!out.has(c)) out.set(c, []); out.get(c).push(t); });
+        return [...out.entries()].sort((x, y) => x[0].localeCompare(y[0]));
+      };
       const managed = t => t.source === "exterior" || t.source === "electrical";
       [...toSel].forEach(id => { if (!takeoffs.some(t => t.id === id)) toSel.delete(id); });
       const selectable = takeoffs.filter(t => !managed(t));
-      $("toItems").innerHTML = takeoffs.length ? `
-        <div class="to-bulk">
-          <label class="check"><input type="checkbox" id="toAll" ${selectable.length && selectable.every(t => toSel.has(t.id)) ? "checked" : ""}> Select all</label>
-          <span class="count">${toSel.size ? toSel.size + " selected" : "Tick items to multiply or delete them"}</span>
-          <span class="spacer"></span>
-          <input id="toMult" class="rowqty" placeholder="× 2" ${toSel.size ? "" : "disabled"}>
-          <button class="btn small" id="toMultBtn" ${toSel.size ? "" : "disabled"}>Multiply quantity</button>
-          <button class="btn small" id="toDelBtn" ${toSel.size ? "" : "disabled"}>Delete</button>
-        </div>
-        <table class="t"><thead><tr><th style="width:26px"></th><th>Item</th><th>Source</th><th>Category</th><th>Life</th><th class="n">Qty</th><th class="n">Unit cost</th><th class="n">Total</th><th></th></tr></thead><tbody>
-        ${basisIds.map(id => `<tr class="group-row"><td colspan="9">${esc(basisName(id))}</td></tr>` + ordered(id).map(t => `
-          <tr data-id="${t.id}" class="${t.parentId ? "child" : ""}">
+      const row = (t, color) => `
+          <tr data-id="${t.id}" class="gi ${t.parentId ? "child" : ""}" style="--gc:${color}">
             <td>${managed(t) ? "" : `<input type="checkbox" data-sel ${toSel.has(t.id) ? "checked" : ""}>`}</td>
             <td>${t.parentId ? "↳ " : ""}${esc(t.name)}${t.csi ? `<br><span class="csi">CSI ${t.csi}</span>` : ""}${t.parentId ? ` <span class="auto-tag">· added with ${esc(t.parentLabel || "item")}</span>` : ""}</td>
             <td><span class="src-tag ${t.source === "actual" ? "actual" : ""}">${t.source === "actual" ? "Actual cost" : t.source === "exterior" ? "Exterior" : t.source === "electrical" ? "Electrical" : "RS Means"}</span></td>
-            <td>${esc(t.category)}</td>
             <td><select data-life ${t.source === "electrical" ? "disabled title='Set by the pins on the Electrical tab'" : ""}>${lives.filter(l => l || t.source === "actual").map(l => `<option value="${l}" ${t.life === l ? "selected" : ""}>${l ? l + " yr" : "Building"}</option>`).join("")}</select></td>
             <td class="n">${t.qty === null || t.qty === undefined ? "—"
               : t.pctOfSF ? `<input class="rowqty" data-pct value="${+t.pctOfSF.toFixed(2)}" title="% of the building's sq ft"> % <span class="csi">of SF</span><br><span class="csi">= ${(+(+t.qty).toFixed(2)).toLocaleString()} ${esc(unitLabel(t.unit))}</span>`
@@ -2088,21 +2115,39 @@
               : `${(+(+t.qty).toFixed(2)).toLocaleString()} <span class="csi">${esc(unitLabel(t.unit))}</span>`}</td>
             <td class="n">${t.unitCost !== null && t.unitCost !== undefined ? money2(t.unitCost) : "—"}</td>
             <td class="n"><b>${money2(t.total)}</b></td>
-            <td>${managed(t) ? `<span class="csi" title="Edit on the ${t.source === "exterior" ? "Exterior" : "Electrical"} tab">↗</span>` : `<button class="x" title="Remove">×</button>`}</td>
-          </tr>`).join("")).join("")}
-        </tbody></table>` : `<div style="color:#9ca3af;font-size:13px">Nothing added yet.</div>`;
+            <td class="row-acts">${t.history && t.history.length ? `<select class="hist" data-hist title="Earlier entries: pick one to restore it"><option value="">↺</option>${t.history.map((h, i) => `<option value="${i}">${esc(histLabel(t, h))}</option>`).join("")}</select>` : ""}${managed(t) ? `<span class="csi" title="Edit on the ${t.source === "exterior" ? "Exterior" : "Electrical"} tab">↗</span>` : `<button class="x" title="Remove">×</button>`}</td>
+          </tr>`;
+      $("toItems").innerHTML = takeoffs.length || deletedTakeoffs.length ? `
+        <div class="to-bulk">
+          <label class="check"><input type="checkbox" id="toAll" ${selectable.length && selectable.every(t => toSel.has(t.id)) ? "checked" : ""}> Select all</label>
+          <span class="count">${toSel.size ? toSel.size + " selected" : "Tick items to multiply or delete them"}</span>
+          <span class="spacer"></span>
+          ${deletedTakeoffs.length ? `<button class="btn small" id="toUndoDel" title="Bring back the last items you deleted">↺ Undo delete (${deletedTakeoffs[0].length})</button>` : ""}
+          <input id="toMult" class="rowqty" placeholder="× 2" ${toSel.size ? "" : "disabled"}>
+          <button class="btn small" id="toMultBtn" ${toSel.size ? "" : "disabled"}>Multiply quantity</button>
+          <button class="btn small" id="toDelBtn" ${toSel.size ? "" : "disabled"}>Delete</button>
+        </div>
+        ${takeoffs.length ? `<table class="t to-lines"><thead><tr><th style="width:26px"></th><th>Item</th><th>Source</th><th>Life</th><th class="n">Qty</th><th class="n">Unit cost</th><th class="n">Total</th><th></th></tr></thead><tbody>
+        ${basisIds.map(id => `<tr class="group-row"><td colspan="8">${esc(basisName(id))}</td></tr>` + groupsOf(id).map(([cat, rows]) => {
+          const color = catColor(cat);
+          return `<tr class="kind-row" style="--gc:${color}"><td colspan="6"><span class="kind-dot"></span>${esc(cat)} <span class="csi">${rows.length} line${rows.length > 1 ? "s" : ""}</span></td>
+            <td class="n">${money2(rows.reduce((s, t) => s + t.total, 0))}</td><td></td></tr>` + rows.map(t => row(t, color)).join("");
+        }).join("")).join("")}
+        </tbody></table>` : `<div style="color:#9ca3af;font-size:13px">Nothing added yet.</div>`}` : `<div style="color:#9ca3af;font-size:13px">Nothing added yet.</div>`;
 
       const removeLines = list => {
         list.forEach(t => { if (t.parentId) { const pt = takeoffs.find(p => p.id === t.parentId); if (pt) (pt.suppress ||= []).push(t.csi); } });
         const ids = new Set(list.map(t => t.id));
+        const gone = takeoffs.filter(t => ids.has(t.id) || (t.parentId && ids.has(t.parentId)));
+        if (gone.length) deletedTakeoffs = [JSON.parse(JSON.stringify(gone)), ...deletedTakeoffs].slice(0, 10);
         takeoffs = takeoffs.filter(t => !ids.has(t.id)); ids.forEach(id => toSel.delete(id));
         renderTakeoffs();
       };
-      const setQty = (t, v) => { if (v === null || !(v > 0)) { toast("Enter a quantity above zero."); renderTakeoffs(); return; } t.qty = v; t.total = v * t.unitCost; renderTakeoffs(); };
+      const setQty = (t, v) => { if (v === null || !(v > 0)) { toast("Enter a quantity above zero."); renderTakeoffs(); return; } if (v === t.qty) return; remember(t); t.qty = v; t.total = v * t.unitCost; renderTakeoffs(); };
       $("toItems").querySelectorAll("tr[data-id]").forEach(tr => {
         const t = takeoffs.find(x => String(x.id) === tr.dataset.id); if (!t) return;
         tr.querySelector("[data-life]").onchange = e => {
-          t.life = +e.target.value;
+          remember(t); t.life = +e.target.value;
           if (t.source === "exterior") { const it = exItems.find(i => i.id === t.extItemId); if (it) it.life = t.life; renderExTally(); }
           renderTakeoffs();
         };
@@ -2111,7 +2156,15 @@
         if (q) { q.onchange = () => setQty(t, evalQty(q.value)); q.onkeydown = e => { if (e.key === "Enter") q.blur(); }; }
         const p1 = tr.querySelector(".plus1"); if (p1) p1.onclick = () => setQty(t, (t.qty || 0) + 1);
         const pc = tr.querySelector("[data-pct]");
-        if (pc) { pc.onchange = () => { const v = evalQty(pc.value); if (v === null || !(v > 0)) { toast("Enter a % above zero."); return renderTakeoffs(); } t.pctOfSF = v; renderTakeoffs(); }; pc.onkeydown = e => { if (e.key === "Enter") pc.blur(); }; }
+        if (pc) { pc.onchange = () => { const v = evalQty(pc.value); if (v === null || !(v > 0)) { toast("Enter a % above zero."); return renderTakeoffs(); } remember(t); t.pctOfSF = v; renderTakeoffs(); }; pc.onkeydown = e => { if (e.key === "Enter") pc.blur(); }; }
+        const hs = tr.querySelector("[data-hist]");
+        if (hs) hs.onchange = () => {
+          const h = t.history[+hs.value]; if (!h) return;
+          const back = t.history.splice(+hs.value, 1)[0]; remember(t);
+          t.qty = back.qty; t.total = back.total; t.life = back.life; if (back.pctOfSF) t.pctOfSF = back.pctOfSF; else delete t.pctOfSF;
+          if (t.source === "rs" && t.unitCost != null && t.qty != null) t.total = t.qty * t.unitCost;
+          renderTakeoffs(); toast("Earlier entry restored.");
+        };
         const x = tr.querySelector(".x");
         if (x) x.onclick = () => removeLines([t]);
       });
@@ -2121,8 +2174,11 @@
       if (mb) mb.onclick = () => {
         const n = evalQty($("toMult").value.replace(/^\s*[×x*]\s*/, ""));
         if (n === null || !(n > 0)) { toast("Enter what to multiply by, like 2."); return $("toMult").focus(); }
+        const chosen = takeoffs.filter(t => toSel.has(t.id));
+        if (!confirm(`Multiply the quantity of ${chosen.length} selected line item${chosen.length > 1 ? "s" : ""} by ${n}?`)) return;
         let skipped = 0;
-        takeoffs.filter(t => toSel.has(t.id)).forEach(t => {
+        chosen.forEach(t => {
+          if (!t.parentId) remember(t);
           if (t.pctOfSF) t.pctOfSF = Math.round(t.pctOfSF * n * 100) / 100;
           else if (t.source === "rs" && !t.parentId && t.qty) { t.qty = Math.round(t.qty * n * 10000) / 10000; t.total = t.qty * t.unitCost; }
           else if (t.source === "actual") t.total = t.total * n;
@@ -2134,8 +2190,14 @@
       const db = $("toDelBtn");
       if (db) db.onclick = () => {
         const list = takeoffs.filter(t => toSel.has(t.id));
-        if (list.length > 1 && !confirm(`Delete ${list.length} line items?`)) return;
+        if (!confirm(`Delete ${list.length} selected line item${list.length > 1 ? "s" : ""}? You can bring them back with Undo delete.`)) return;
         removeLines(list);
+      };
+      const ud = $("toUndoDel");
+      if (ud) ud.onclick = () => {
+        const back = deletedTakeoffs.shift() || [];
+        back.forEach(t => { if (!takeoffs.some(x => x.id === t.id)) takeoffs.push(t); if (t.parentId) { const pt = takeoffs.find(p => p.id === t.parentId); if (pt && pt.suppress) pt.suppress = pt.suppress.filter(c => c !== t.csi); } });
+        renderTakeoffs(); toast(`${back.length} line item${back.length === 1 ? "" : "s"} restored.`);
       };
     }
 
@@ -2177,12 +2239,19 @@
         } catch (e) { console.error(e); toast(`Couldn't open ${f.name}.`); }
       }
       exZoom = 1;
-      exRenderDocs(); exRenderPage();
+      exRenderDocs(); exRenderPage().then(exScrollToViewer);
       if (!exScale()) setExTool("scale");
     }
 
+    // Bring the plan up so it fills the window under the sticky header
+    function exScrollToViewer() {
+      const v = document.querySelector("#exWrap .ex-viewer"); if (!v) return;
+      const bar = document.querySelector(".studybar"), head = bar ? bar.offsetHeight : 0;   // the only part of the header that stays put
+      window.scrollBy({ top: v.getBoundingClientRect().top - head - 6 });
+    }
     function exRenderDocs() {
       $("exWrap").classList.toggle("hidden", !exDocs.length);
+      $("exDrop").classList.toggle("compact", !!exDocs.length);
       $("exDocList").innerHTML = exDocs.map(d => {
         const n = exMeas.filter(m => m.docId === d.id).length;
         return `<span class="doc-pill ${d === exDoc ? "active" : ""}" data-id="${d.id}">
@@ -2206,21 +2275,23 @@
     const exScale = () => exDoc && exDoc.upf[exDoc.page];   // page units per foot
 
     let exRenderToken = 0;
-    async function exRenderPage() {
+    async function exRenderPage(anchor) {
       const stage = $("exStage");
       const token = ++exRenderToken;
       if (!exDoc) { stage.innerHTML = ""; exView = null; return; }
-      const page = await exDoc.pdf.getPage(exDoc.page);
+      // Same page as last time: reuse it so zooming swaps in instantly (keeps the pinch point steady)
+      const page = exView && exView.docId === exDoc.id && exView.pageNum === exDoc.page ? exView.page : await exDoc.pdf.getPage(exDoc.page);
       if (token !== exRenderToken) return;
       const vp1 = page.getViewport({ scale: 1 });
-      const fit = Math.max(200, stage.clientWidth - 24) / vp1.width;
+      // Fit = the whole page as large as the viewer allows
+      const fit = Math.max(0.05, Math.min((stage.clientWidth - 16) / vp1.width, (stage.clientHeight - 16) / vp1.height));
       const scale = fit * exZoom;
       const vp = page.getViewport({ scale });
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const wrap = document.createElement("div");
       wrap.className = "ex-page";
       wrap.style.width = vp.width + "px"; wrap.style.height = vp.height + "px";
-      wrap.style.margin = "12px auto";
+      wrap.style.margin = "8px auto";
       const canvas = document.createElement("canvas");
       canvas.width = Math.floor(vp.width * ratio); canvas.height = Math.floor(vp.height * ratio);
       canvas.style.width = vp.width + "px"; canvas.style.height = vp.height + "px";
@@ -2228,8 +2299,12 @@
       svg.setAttribute("viewBox", `0 0 ${vp1.width} ${vp1.height}`);
       wrap.append(canvas, svg);
       stage.innerHTML = ""; stage.appendChild(wrap);
+      if (anchor) {   // keep the same spot of the PDF under the cursor (or center) after zooming
+        stage.scrollLeft = wrap.offsetLeft + anchor.px * scale - anchor.sx;
+        stage.scrollTop = wrap.offsetTop + anchor.py * scale - anchor.sy;
+      }
       const ctx = canvas.getContext("2d"); ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      exView = { page, vp1, scale, svg, wrap };
+      exView = { page, vp1, scale, svg, wrap, docId: exDoc.id, pageNum: exDoc.page };
       wireExSvg(svg);
       exDrawShapes();
       exUpdateBar();
@@ -2255,7 +2330,23 @@
 
     $("exPrev").onclick = () => { if (exDoc.page > 1) { exDoc.page--; cancelDraw(); exRenderPage(); } };
     $("exNext").onclick = () => { if (exDoc.page < exDoc.numPages) { exDoc.page++; cancelDraw(); exRenderPage(); } };
-    const setZoom = z => { exZoom = Math.min(6, Math.max(0.25, z)); exRenderPage(); };
+    // Zoom around a point on screen (cursor for pinch/ctrl-wheel, center for buttons) so the whole page grows, not just the middle
+    const setZoom = (z, cx, cy) => {
+      z = Math.min(8, Math.max(0.25, z));
+      const stage = $("exStage");
+      if (!exView || !exView.wrap.isConnected) { exZoom = z; return exRenderPage(); }
+      const r = stage.getBoundingClientRect();
+      const sx = cx === undefined ? stage.clientWidth / 2 : cx - r.left, sy = cy === undefined ? stage.clientHeight / 2 : cy - r.top;
+      const px = (stage.scrollLeft + sx - exView.wrap.offsetLeft) / exView.scale, py = (stage.scrollTop + sy - exView.wrap.offsetTop) / exView.scale;
+      exZoom = z; exRenderPage({ px, py, sx, sy });
+    };
+    // Trackpad pinch / ctrl+scroll zooms the PDF itself instead of the browser window
+    $("exStage").addEventListener("wheel", e => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      setZoom(exZoom * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+    }, { passive: false });
+    ["gesturestart", "gesturechange"].forEach(ev => $("exStage").addEventListener(ev, e => e.preventDefault()));
     $("exZoomIn").onclick = () => setZoom(exZoom * 1.25);
     $("exZoomOut").onclick = () => setZoom(exZoom / 1.25);
     $("exFit").onclick = () => setZoom(1);
@@ -2461,7 +2552,7 @@
       exMeas.push(m);
       draw = null; exChanged();
     }
-    function cancelDraw() { draw = null; document.querySelectorAll(".ex-pop").forEach(p => p.remove()); if (exView) exDrawShapes(); }
+    function cancelDraw() { draw = null; document.querySelectorAll(".ex-pop").forEach(p => p.remove()); if (exView) { exDrawShapes(); exUpdateBar(); } }
 
     // Popups placed next to the last point
     function exPopup(at, html) {
@@ -2551,15 +2642,12 @@
         if (m.kind === "area") {
           const cx = m.pts.reduce((s, p) => s + p[0], 0) / m.pts.length, cy = m.pts.reduce((s, p) => s + p[1], 0) / m.pts.length;
           out += `<polygon data-mid="${m.id}" points="${ptsAttr(m.pts)}" fill="${c}" fill-opacity=".28" stroke="${c}" stroke-width="${2 * k}"><title>${esc(it.name)} (right-click to remove)</title></polygon>`;
-          if (upf) out += label(cx, cy, `${fmt(polyArea(m.pts) / upf / upf)} SF`, c);
+
         } else if (m.kind === "linear" || m.kind === "wall") {
           const mid = m.pts[Math.floor((m.pts.length - 1) / 2)], nx = m.pts[Math.floor((m.pts.length - 1) / 2) + 1] || mid;
           out += `<polyline data-mid="${m.id}" points="${ptsAttr(m.pts)}" fill="none" stroke="${c}" stroke-width="${(m.kind === "wall" ? 6 : 4) * k}" stroke-linecap="round" stroke-linejoin="round"
                    ${m.kind === "wall" ? `stroke-dasharray="${10 * k} ${4 * k}"` : ""}><title>${esc(it.name)} (right-click to remove)</title></polyline>`;
-          if (upf) {
-            const ft = pathLen(m.pts) / upf;
-            out += label((mid[0] + nx[0]) / 2, (mid[1] + nx[1]) / 2 - 6 * k, m.kind === "wall" ? `${fmt(ft)} × ${m.height} ft = ${fmt(ft * m.height)} SF` : `${fmt(ft, 1)} LF`, c);
-          }
+
         } else if (m.kind === "count") {
           m.pts.forEach((p, i) => {
             out += `<circle data-mid="${m.id}" data-pi="${i}" cx="${p[0]}" cy="${p[1]}" r="${7 * k}" fill="${c}" stroke="#fff" stroke-width="${2 * k}"><title>${esc(it.name)} #${i + 1} (right-click to remove)</title></circle>`;
@@ -2577,9 +2665,9 @@
         if (exTool === "area" && pts.length >= 3) out += `<polygon points="${ptsAttr(pts)}" fill="${c}" fill-opacity=".15" stroke="none" pointer-events="none"/>`;
         out += `<polyline points="${ptsAttr(pts)}" fill="none" stroke="${c}" stroke-width="${2.5 * k}" stroke-dasharray="${6 * k} ${4 * k}" pointer-events="none"/>`;
         draw.pts.forEach((p, i) => out += `<circle cx="${p[0]}" cy="${p[1]}" r="${(i === 0 && exTool === "area" ? 6 : 4) * k}" fill="#fff" stroke="${c}" stroke-width="${2 * k}" pointer-events="none"/>`);
-        if (mouse && upf && exTool !== "scale") {
+        if (upf && exTool !== "scale" && exTool !== "count" && pts.length >= 2) {   // live reading in the toolbar, not on the PDF
           const txt = exTool === "area" && pts.length >= 3 ? `${fmt(polyArea(pts) / upf / upf)} SF` : `${fmt(pathLen(pts) / upf, 1)} ft`;
-          out += label(mouse[0], mouse[1] - 12 * k, txt, c);
+          $("exHint").innerHTML = `<span class="ex-live">${txt}</span> · ${exTool === "area" ? "Enter to close" : "Enter to finish"}`;
         }
       }
       svg.innerHTML = out;
@@ -2845,7 +2933,7 @@
     rsFile.addEventListener("change", () => { if (rsFile.files[0]) rsRead(rsFile.files[0]); rsFile.value = ""; });
     ["dragenter", "dragover"].forEach(ev => rsDrop.addEventListener(ev, e => { e.preventDefault(); rsDrop.classList.add("over"); }));
     ["dragleave", "drop"].forEach(ev => rsDrop.addEventListener(ev, e => { e.preventDefault(); rsDrop.classList.remove("over"); }));
-    rsDrop.addEventListener("drop", e => { const f = filesFrom(e.dataTransfer).find(f => /\.pdf$/i.test(f.name) || f.type === "application/pdf"); if (f) rsRead(f); else toast("Drop the RSMeans estimate as a PDF."); });
+    rsDrop.addEventListener("drop", e => { const f = filesFrom(e.dataTransfer).find(isRsFile); if (f) rsRead(f); else toast("Drop the RSMeans estimate as an Excel (.xlsx) or PDF file."); });
 
     // Text of each page as lines (pieces on the same baseline joined left to right)
     async function pdfLines(pdf) {
@@ -2911,7 +2999,86 @@
       return m;
     }
 
+    const isRsFile = f => /\.(pdf|xlsx)$/i.test(f.name) || f.type === "application/pdf" || /spreadsheetml/.test(f.type);
+
+    // ---- Reading an .xlsx in the browser: it's a zip of XML files
+    async function unzipEntries(buf) {
+      const dv = new DataView(buf), u8 = new Uint8Array(buf), out = {}, td = new TextDecoder();
+      let eocd = -1;
+      for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      if (eocd < 0) throw new Error("Not a zip file");
+      let p = dv.getUint32(eocd + 16, true);
+      for (let k = 0, n = dv.getUint16(eocd + 10, true); k < n; k++) {
+        const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true),
+              xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+        const name = td.decode(u8.subarray(p + 46, p + 46 + nl));
+        const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+        out[name] = { method, data: u8.subarray(start, start + csize) };
+        p += 46 + nl + xl + cl;
+      }
+      return out;
+    }
+    async function inflate(e) {
+      if (e.method === 0) return e.data;
+      const stream = new Blob([e.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+    async function xlsxRows(file) {
+      const z = await unzipEntries(await file.arrayBuffer()), td = new TextDecoder();
+      const xml = async n => z[n] ? new DOMParser().parseFromString(td.decode(await inflate(z[n])), "application/xml") : null;
+      const ss = await xml("xl/sharedStrings.xml");
+      const strings = ss ? [...ss.getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(t => t.textContent).join("")) : [];
+      const sheet = Object.keys(z).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0];
+      const sh = await xml(sheet);
+      if (!sh) throw new Error("No worksheet");
+      return [...sh.getElementsByTagName("row")].map(r => {
+        const row = [];
+        [...r.getElementsByTagName("c")].forEach(c => {
+          const col = (c.getAttribute("r") || "").replace(/\d+/g, "").split("").reduce((s, ch) => s * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+          const t = c.getAttribute("t"), v = c.getElementsByTagName("v")[0];
+          let val = null;
+          if (t === "s" && v) val = strings[+v.textContent];
+          else if (t === "inlineStr") val = [...c.getElementsByTagName("t")].map(x => x.textContent).join("");
+          else if (v) { val = v.textContent; if (!["str", "e", "b"].includes(t) && val !== "" && !isNaN(+val)) val = +val; }
+          if (col >= 0) row[col] = val;
+        });
+        return row;
+      });
+    }
+    // RSMeans "Square Foot Cost Estimate Report" export: column E is cost per SF
+    function rsFromRows(rows) {
+      const m = { systems: [], sections: {} };
+      const S = v => v == null ? "" : String(v).trim();
+      const N = v => typeof v === "number" ? v : nnum(S(v));
+      let cur = null;
+      for (const r of rows) {
+        const a = S(r[0]), b = S(r[1]);
+        if (/^building type/i.test(a)) m.buildingType = b;
+        else if (/^location/i.test(a)) m.location = b;
+        else if (/^story count/i.test(a)) m.stories = N(b) || null;
+        else if (/^floor area/i.test(a)) m.sf = N(b);
+        else if (/^data release/i.test(a)) m.release = b;
+        else if (/^cost per square foot/i.test(a)) m.costPerSF = N(b);
+        else if (/^building cost/i.test(a)) m.total = N(b);
+        else if (/^sub\s*total$/i.test(a)) m.subtotalPSF = N(r[4]);
+        else if (/^total building cost/i.test(a)) { m.costPerSF = m.costPerSF || N(r[4]); m.total = m.total || N(r[5]); }
+        else if (/contractor fees|architectural fees|user fees/i.test(a)) { const psf = N(r[4]); if (psf) m.systems.push({ code: "", name: a.replace(/\s*\(.*\)/, ""), costPerSF: psf, cost: N(r[5]), pct: null }); }
+        else if (/^\d{2}$/.test(a) && b) { cur = b.toLowerCase(); m.sections[cur] = []; m.systems.push({ code: a, name: b, costPerSF: N(r[4]), cost: N(r[5]), pct: typeof r[3] === "number" ? r[3] : null }); }
+        else if (/^\d{3,}$/.test(a) && b && cur) m.sections[cur].push({ name: b, psf: N(r[4]), qty: r[2], cost: N(r[5]) });
+      }
+      return m;
+    }
+
     async function rsRead(file) {
+      if (/\.xlsx$/i.test(file.name) || /spreadsheetml/.test(file.type)) {
+        try {
+          const m = rsFromRows(await xlsxRows(file));
+          if (!m.costPerSF) { toast("Couldn't find the cost per square foot in that file. Is it an RSMeans square-foot estimate?"); return; }
+          rsModel = { file: file.name, ...m };
+          renderRsModel(); renderDepAdj(); updateChrome(); toast("RSMeans estimate loaded.");
+        } catch (e) { console.error(e); toast(`Couldn't read ${file.name}.`); }
+        return;
+      }
       if (!window.pdfjsLib) { toast("PDF viewer didn't load. Refresh and try again."); return; }
       try {
         const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
@@ -2937,7 +3104,7 @@
         ${m.systems.length ? `<table class="t"><thead><tr><th>System</th><th class="n">$ / SF</th><th class="n">Cost</th><th class="n">% of total</th></tr></thead><tbody>
           ${m.systems.map(x => `<tr><td>${x.code ? `<span class="csi">${esc(x.code)}</span> ` : ""}${esc(x.name)}</td><td class="n">${money2(x.costPerSF)}</td><td class="n">${money(x.cost)}</td>
             <td class="n">${x.pct !== null ? x.pct.toFixed(1) + "%" : (m.total ? (x.cost / m.total * 100).toFixed(1) + "%" : "—")}</td></tr>`).join("")}
-        </tbody></table>` : `<div class="pending">No system breakdown found in this PDF.</div>`}</div>`;
+        </tbody></table>` : `<div class="pending">No system breakdown found in this file.</div>`}</div>`;
       el.querySelector(".rs-file button").onclick = () => { rsModel = null; renderRsModel(); renderDepAdj(); updateChrome(); };
     }
 
@@ -3451,6 +3618,7 @@
       const da = typeof depAdjCalc === "function" ? depAdjCalc() : null;
       const recl = da && da.ok ? da.segregated : takeoffs.filter(t => t.life > 0).reduce((s, t) => s + t.total, 0);
       const bonusSet = [...new Set(bases.map(b => { const o = num(b.bonusOverride); return o !== null ? o : bonusFor(b).pct; }).filter(v => v !== null && v !== undefined))];
+      $("topAddr").innerHTML = addr ? `<b title="${esc(addr)}">${esc(addr)}</b><span>${esc([studyNo && "Study " + studyNo, owner].filter(Boolean).join(" · "))}</span>` : "";
       $("studyBar").innerHTML = `
         <div class="who"><b>${esc(studyNo || "New study")}</b>${esc([addr, owner].filter(Boolean).join(" · "))}</div>
         <div class="stat">Basis<b>${dep ? money(dep) : "—"}</b></div>
@@ -3987,7 +4155,7 @@
       ["dropzone", fs => addFiles(fs)],
       ["exDrop", fs => exAddFiles(fs)],
       ["elDrop", fs => elAddFiles(fs)],
-      ["rsDrop", fs => { const f = fs.find(f => /\.pdf$/i.test(f.name) || f.type === "application/pdf"); if (f) rsRead(f); else toast("Drop the RSMeans estimate as a PDF."); }],
+      ["rsDrop", fs => { const f = fs.find(isRsFile); if (f) rsRead(f); else toast("Drop the RSMeans estimate as an Excel (.xlsx) or PDF file."); }],
       ["rvCoverDrop", fs => setCover(fs[0])]
     ];
     const activeDropZone = () => DROP_ZONES.find(([id]) => document.querySelector(".panel.active #" + id + ":not(.hidden)"));
@@ -4032,7 +4200,7 @@
       const fields = {};
       SAVE_FIELDS.forEach(id => { const el = $(id); if (el) fields[id] = el.type === "checkbox" ? el.checked : el.value; });
       return JSON.parse(JSON.stringify({
-        v: 1, fields, findings, lastAuto, nextId, capChoice, rsModel, daModelBase, sfManual, indirect, elAmps, elLife, exItems, exMeas, elPins,
+        v: 1, fields, findings, lastAuto, nextId, capChoice, rsModel, daModelBase, sfManual, indirect, deletedTakeoffs, elAmps, elLife, exItems, exMeas, elPins,
         bases: bases.map(({ _auto, manual, ...b }) => ({ ...b, manual: [...manual] })),
         takeoffs: takeoffs.filter(t => t.source !== "exterior"),
         docs: docs.map(d => ({ id: d.id, name: d.name, numPages: d.numPages, lastSupport: d.lastSupport })),
@@ -4097,7 +4265,7 @@
       const getFile = id => idb("files", "readonly", s => s.get("f" + id));
       findings = st.findings || []; Object.assign(lastAuto, st.lastAuto || {});
       nextId = st.nextId || 1; capChoice = st.capChoice || "allow"; rsModel = st.rsModel || null;
-      daModelBase = st.daModelBase || "subtotal"; sfManual = st.sfManual || {};
+      daModelBase = st.daModelBase || "subtotal"; sfManual = st.sfManual || {}; deletedTakeoffs = st.deletedTakeoffs || [];
       if (st.indirect) indirect = { rules: st.indirect.rules || C1_STANDARD.map(r => ({ ...r, on: true })), invoices: st.indirect.invoices || [], docOnly: !!st.indirect.docOnly };
       elAmps = st.elAmps ?? 20; elLife = st.elLife || "5";
       bases = (st.bases || []).map(b => ({ ...b, manual: new Set(b.manual || []) }));
