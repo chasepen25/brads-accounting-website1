@@ -414,6 +414,21 @@
     .rp-bar { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: var(--paper); border-bottom: 1px solid var(--line); color: var(--ink); }
     .rp-bar span { flex: 1; font-size: 13px; color: var(--ink2); }
     #rpFrame { flex: 1; border: 0; width: 100%; background: #e9ecf1; }
+    .glance { margin-top: 14px; }
+    .gl-row { display: grid; gap: 12px; margin-bottom: 12px; }
+    .gl-4 { grid-template-columns: repeat(4, 1fr); } .gl-5 { grid-template-columns: repeat(5, 1fr); }
+    .gl-card { background: var(--tint2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; min-width: 0; }
+    .gl-card b { font-size: 21px; color: var(--ink); } .gl-row.gl-4 .gl-card b { font-size: 23px; }
+    .gl-card span { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .gl-card small { font-size: 11px; color: var(--ink2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gl-alloc { background: var(--tint2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+    .gl-alloc h4 { margin: 0 0 10px; font-size: 14px; }
+    .gl-bar { display: flex; gap: 3px; height: 24px; border-radius: 4px; overflow: hidden; }
+    .gl-bar div { min-width: 3px; }
+    .gl-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 10px; font-size: 12.5px; }
+    .gl-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+    .gl-legend em { font-style: normal; color: var(--muted); margin-left: 4px; }
+    @media (max-width: 1000px) { .gl-4, .gl-5 { grid-template-columns: repeat(2, 1fr); } }
     .dr-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
     .dr-stats div { background: var(--tint2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; min-width: 200px; display: flex; flex-direction: column; }
     .dr-stats span { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
@@ -894,6 +909,7 @@
 
   <!-- ===================== REVIEW & DELIVER ===================== -->
   <template id="review-panel">
+    <div class="section"><h3>Study at a glance</h3><div id="rvGlance"></div></div>
     <div class="section"><h3>Schedule 1 · Depreciable basis</h3><div class="hint">The first step of the study: the purchase price, less the land, is what gets depreciated.</div><div id="rvSched1"></div></div>
     <div class="section"><h3>Where every dollar goes</h3><div class="hint">Purchase price, less land, into hard and indirect costs, then into each life.</div><div id="rvFlow"></div></div>
     <div class="rv-grid">
@@ -3715,16 +3731,41 @@
       return out;
     }
 
+    // Study at a glance: headline numbers, every adjustment factor, and how the basis splits by life
+    const GL_COLORS = { 5: "#2563eb", 7: "#a855f7", 15: "#ea7a1e", 0: "#5aa9e6" };
+    function glanceHTML(r, d) {
+      if (!r.ok) return "";
+      const pc = v => (v * 100).toFixed(2) + "%";
+      const parts = [5, 7, 15, 0].map(l => ({ l, v: r.lines.filter(x => x.life === l).reduce((s, x) => s + (x.tot || 0), 0) })).filter(x => x.v > 0.5);
+      const bldName = /resid|apartment|multi|duplex|fourplex|single|condo|town/i.test(($("propertyType") || {}).value || "") ? "Residential rental building" : "Building";
+      const nm = l => l ? `${l}-Year Property` : bldName;
+      const totalDep = d && d.ok ? d.yearYAfter + d.adj481 : null;
+      const card = (v, label, sub) => `<div class="gl-card"><b>${v}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
+      return `<div class="glance">
+        <div class="gl-row gl-4">
+          ${card(money(r.segregated), "Total segregated costs")}
+          ${card(totalDep === null ? "—" : money(totalDep), `Total ${d ? d.Y : ""} depreciation`, d && d.ok ? `${money(d.yearYAfter)} this year${Math.abs(d.adj481) > 0.5 ? " + §481(a) catch-up" : ""} · was ${money(d.yearYBefore)}` : "")}
+          ${card(d && d.ok ? money(d.adj481) : "—", "§481(a) adjustment", d && d.ok ? (d.adj481 > 0.5 ? "Missed depreciation, deducted this year" : d.adj481 < -0.5 ? "Over-depreciated: income adjustment" : "None: placed in service this year") : "")}
+          ${card(pc(r.segPct), "Segregated")}
+        </div>
+        <div class="gl-row gl-5">
+          ${card(pc(r.location), "Location adjustment", esc(locLabel()))}
+          ${card(pc(r.historical), "Historical adjustment")}
+          ${card(pc(r.depAdj), "Depreciation adjustment")}
+          ${card(pc(r.reconcile), "Reconciliation")}
+          ${card(r.adjFactor.toFixed(3), "Adjustment factor", "Applied to estimated short-life lines")}
+        </div>
+        <div class="gl-alloc"><h4>Allocation of depreciable basis</h4>
+          <div class="gl-bar">${parts.map(x => `<div style="flex:${x.v};background:${GL_COLORS[x.l]}" title="${nm(x.l)}: ${money(x.v)}"></div>`).join("")}</div>
+          <div class="gl-legend">${parts.map(x => `<span><i style="background:${GL_COLORS[x.l]}"></i>${nm(x.l)} <em>${money(x.v)} · ${pc(x.v / r.dep)}</em></span>`).join("")}</div>
+        </div></div>`;
+    }
     function renderDepr(r) {
       const d = deprCalc(r);
       $("taxYear").placeholder = String(d.Y);
       if (!d.ok) { $("drSummary").innerHTML = ""; $("drTable").innerHTML = `<div class="pending">Shows once the depreciation adjustment can be worked out${r.missing.length ? ": add " + r.missing.join(", ") : ""}.</div>`; $("drCompare").innerHTML = ""; return d; }
       const lookBack = d.adj481 > 0.5 || d.years.length > 1;
-      $("drSummary").innerHTML = `<div class="dr-stats">
-          <div><span>${d.Y} deduction</span><b>${money(d.yearYAfter)}</b><small>was ${money(d.yearYBefore)} before the study</small></div>
-          ${lookBack ? `<div><span>§481(a) catch-up</span><b>${money(d.adj481)}</b><small>${d.adj481 >= 0 ? "Missed depreciation, deducted in " + d.Y : "Over-depreciated: an income adjustment"}</small></div>` : ""}
-          <div><span>Total ${d.Y} benefit</span><b class="good">${money(d.yearYAfter + d.adj481)}</b><small>vs. ${money(d.yearYBefore)} without the study</small></div>
-        </div>
+      $("drSummary").innerHTML = glanceHTML(r, d) + `
         ${d.future ? `<div class="da-warn">An in-service date is after ${d.Y}. Check the tax year.</div>` : ""}
         ${Object.entries(d.mq).filter(([, v]) => v).map(([y]) => `<div class="da-warn">Mid-quarter convention applies for ${y}: more than 40% of that year's short-life property went in service in October–December.</div>`).join("")}`;
 
@@ -3925,6 +3966,7 @@
     function renderReview() {
       if (!$("rvSched1")) return;
       const r = depAdjCalc(), s1 = schedule1();
+      $("rvGlance").innerHTML = r.ok ? glanceHTML(r, deprCalc(r)) : `<div class="pending">Shows once the depreciation adjustment can be worked out.</div>`;
       const lotV = $("lotSize").value.trim();
       $("rvSched1").innerHTML = s1.length ? `<table class="t"><thead><tr><th>Basis</th><th>Kind</th><th class="n">Purchase price / cost</th><th class="n">Less land</th><th class="n">Depreciable basis</th></tr></thead><tbody>
         ${s1.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.kind)}</td><td class="n">${money(x.amount)}</td><td class="n">${x.land ? money(-x.land) : "—"}</td><td class="n">${money(x.dep)}</td></tr>`).join("")}
@@ -4164,6 +4206,7 @@
           <div>Property type</div><div>${E([ptype, aclass].filter(Boolean).join(", ") || "—")}</div>
           ${F("propertyUse") ? `<div>Use</div><div>${E(F("propertyUse"))}</div>` : ""}
           <div>Land</div><div>${E(lot || "—")}</div><div>Building</div><div>${sf ? fmt(sf) + " SF" : "—"}${F("stories") ? `, ${E(F("stories"))} stor${+F("stories") === 1 ? "y" : "ies"}` : ""}${F("yearBuilt") ? `, built ${E(F("yearBuilt"))}` : ""}</div>
+          <div>Acquired</div><div>${E(bases.map(b => b.acqDate ? isoToUS(b.acqDate) : F("acquisitionDate") || "—").join(", "))}</div>
           <div>In service</div><div>${E(bases.map(b => b.pisDate ? isoToUS(b.pisDate) : "—").join(", "))}</div></div>
         <h3>Schedule 1 · Depreciable basis</h3>
         ${sched1}
