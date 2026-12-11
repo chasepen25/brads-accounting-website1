@@ -155,6 +155,18 @@
     .field.wide { grid-column: 1 / -1; }
     .field.two { grid-column: span 2; }
     .field label { font-size: 12px; font-weight: 600; color: var(--ink2); }
+    .fhint { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+    a.mini-link { font-weight: 400; font-size: 11px; margin-left: 6px; color: var(--link); }
+    .presets { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .presets > span { font-size: 12px; font-weight: 600; color: var(--ink2); }
+    .btn.small { padding: 6px 10px; font-size: 12.5px; } .btn.small small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+    .to-bulk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; font-size: 13px; }
+    .to-bulk .spacer { flex: 1; } .to-bulk .count { color: var(--muted); }
+    input.qtyin { font: inherit; }
+    input.rowqty { width: 72px; text-align: right; padding: 4px 6px; font: inherit; font-size: 13px; border: 1px solid var(--line2); border-radius: 5px; background: var(--paper); color: var(--ink); }
+    button.plus1 { border: 1px solid var(--line2); background: var(--paper); color: var(--ink2); border-radius: 5px; padding: 2px 7px; cursor: pointer; margin-left: 4px; font-size: 13px; }
+    .auto-tag { font-size: 11px; color: var(--muted); }
+    tr.child td:nth-child(2) { padding-left: 22px; }
     .field input, .field select, .field textarea {
       font: inherit; font-size: 14px; color: var(--ink); width: 100%;
       border: 1px solid var(--line2); border-radius: 6px; padding: 8px 10px; background: var(--paper);
@@ -593,13 +605,13 @@
     <div class="section">
       <h3>Study</h3>
       <div class="grid">
-        <div class="field"><label for="studyNumber">Study number</label><input id="studyNumber"></div>
-        <div class="field"><label for="taxpayerEntity">Taxpayer entity</label><input id="taxpayerEntity"></div>
-        <div class="field"><label for="letterAddressee">Letter addressee</label><input id="letterAddressee"></div>
-        <div class="field"><label for="firmName">Firm</label><input id="firmName" value="Vista Cost Segregation"></div>
-        <div class="field"><label for="preparer">Preparer</label><input id="preparer" list="preparerList"><datalist id="preparerList"></datalist></div>
-        <div class="field"><label for="preparerCreds">Preparer title &amp; credentials</label><input id="preparerCreds" placeholder="e.g. Cost Segregation Specialist"></div>
-        <div class="field"><label for="reportDate">Report date</label><input id="reportDate" class="date" inputmode="numeric" placeholder="MM/DD/YYYY"></div>
+        <div class="field"><label for="studyNumber">Study number</label><input id="studyNumber" placeholder="e.g. 101.1"><div class="fhint">Your own job number for this study</div></div>
+        <div class="field"><label for="taxpayerEntity">Property owner (taxpayer)</label><input id="taxpayerEntity" placeholder="e.g. Smith Family Trust"><div class="fhint">Who owns the property and takes the depreciation</div></div>
+        <div class="field"><label for="letterAddressee">Report addressed to</label><input id="letterAddressee" placeholder="e.g. ABC Accounting"><div class="fhint">Who receives the report: usually the CPA, or the owner</div></div>
+        <div class="field"><label for="firmName">Your cost seg firm</label><input id="firmName" value="Vista Cost Segregation"><div class="fhint">Shown on the report as the preparer's firm</div></div>
+        <div class="field"><label for="preparer">Prepared by</label><input id="preparer" list="preparerList" placeholder="e.g. Brad Penrose"><datalist id="preparerList"></datalist><div class="fhint">You, or the employee who did the study</div></div>
+        <div class="field"><label for="preparerCreds">Preparer's title</label><input id="preparerCreds" placeholder="e.g. Cost Segregation Specialist"><div class="fhint">Printed under the signature</div></div>
+        <div class="field"><label for="reportDate">Report date</label><input id="reportDate" class="date" inputmode="numeric" placeholder="MM/DD/YYYY"><div class="fhint">The date the report is issued</div></div>
       </div>
     </div>
 
@@ -661,7 +673,7 @@
     <div class="section">
       <h3>Site visit</h3>
       <div class="grid">
-        <div class="field"><label for="siteVisitType">Site visit type</label><input id="siteVisitType"></div>
+        <div class="field"><label for="siteVisitType">Site visit type</label><select id="siteVisitType"><option value="">Select…</option><option>Virtual</option><option>In person</option><option>Photos/videos</option></select></div>
         <div class="field"><label for="inspector">Inspector</label><input id="inspector"></div>
         <div class="field"><label for="visitDate">Visit date</label><input id="visitDate" class="date" inputmode="numeric" placeholder="MM/DD/YYYY"></div>
       </div>
@@ -909,6 +921,7 @@
           <div class="results hidden" id="toResults"></div>
         </div>
         <div id="toPicked"></div>
+        <div class="presets"><span>Quick add</span><button type="button" class="btn small" id="presetKitchen">＋ Kitchen only <small>microwave, fridge (no ice maker), range, dishwasher</small></button></div>
       </div>
 
       <div id="toActualFields" class="hidden" style="margin-top:14px">
@@ -919,7 +932,8 @@
       </div>
 
       <div class="grid" style="margin-top:14px">
-        <div class="field" id="toQtyField"><label for="toQty" id="toQtyLabel">Quantity</label><input id="toQty" class="money" inputmode="decimal" placeholder="0"></div>
+        <div class="field hidden" id="toPctField"><label for="toPct">% of building sq ft <a href="#" id="toUseQty" class="mini-link">enter exact quantity</a></label><input id="toPct" class="qtyin" inputmode="decimal" placeholder="e.g. 35" autocomplete="off"><div class="fhint" id="toPctHint"></div></div>
+        <div class="field" id="toQtyField"><label for="toQty" id="toQtyLabel">Quantity</label><input id="toQty" class="qtyin" inputmode="decimal" placeholder="e.g. 4 or 4+4" autocomplete="off"></div>
         <div class="field"><label for="toBasis">Basis to subtract from</label><select id="toBasis"></select></div>
         <div class="field"><label for="toCategory">Category</label><select id="toCategory"></select></div>
         <div class="field wide"><label>Life</label>
@@ -1389,7 +1403,7 @@
         : item.key === "land"
           ? `<div class="with-seg"><input class="v" value="${esc(init.value)}">
                <span class="seg"><button type="button" data-mode="$" class="${landMode === "$" ? "on" : ""}">$</button><button type="button" data-mode="%" class="${landMode === "%" ? "on" : ""}">%</button></span></div>`
-          : `<input class="v" value="${esc(init.value)}">`;
+          : `<input class="v${/acq|inService/.test(item.key) ? " date" : ""}" value="${esc(init.value)}"${/acq|inService/.test(item.key) ? ' placeholder="MM/DD/YYYY" inputmode="numeric"' : ""}>`;
 
       pop.innerHTML = `
         <div class="title">${item.label}</div>
@@ -1794,7 +1808,8 @@
       $("toSource").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
       $("toRsFields").classList.toggle("hidden", form.source !== "rs");
       $("toActualFields").classList.toggle("hidden", form.source !== "actual");
-      $("toQtyField").classList.toggle("hidden", form.source !== "rs");
+      $("toQtyField").classList.toggle("hidden", form.source !== "rs" || !!form.pctMode);
+      $("toPctField").classList.toggle("hidden", form.source !== "rs" || !form.pctMode);
       // Only actual costs can be structural (stay with the building)
       $("toLifeBldg").classList.toggle("hidden", form.source !== "actual");
       if (form.source !== "actual" && form.life === 0) setLife(null);
@@ -1865,24 +1880,62 @@
           <div class="pd"><span class="csi">CSI ${c.csi}</span> · Measured in <b>${esc(unitLabel(c.unit))}</b> · ${money2(c.cost)} per unit (RS Means O&amp;P)</div>
           <div class="pd">${esc(c.desc)}</div></div>
           <button title="Clear">×</button></div>`;
-      $("toPicked").querySelector("button").onclick = () => { form.picked = null; $("toPicked").innerHTML = ""; updatePreview(); toSearch.focus(); };
-      $("toQtyLabel").textContent = `Quantity (${unitLabel(c.unit)})`;
+      $("toPicked").querySelector("button").onclick = () => { form.picked = null; $("toPicked").innerHTML = ""; setPctMode(false); updatePreview(); toSearch.focus(); };
+      $("toQtyLabel").innerHTML = `Quantity (${esc(unitLabel(c.unit))})${isPctItem(c) ? ' <a href="#" id="toUsePct" class="mini-link">use % of sq ft</a>' : ""}`;
       $("toCategory").value = c.category;
       if (form.life === null) setLife(suggestLife(c.category));
+      setPctMode(isPctItem(c));
       updatePreview();
-      $("toQty").focus();
+      (form.pctMode ? $("toPct") : $("toQty")).focus();
     }
 
+    // Flooring: enter a % of the building's square feet; the app converts to the item's unit (sq ft or sq yd)
+    const SQ_DIV = { "S.F.": 1, "S.Y.": 9 };
+    const isPctItem = c => !!c && c.category === "Flooring" && SQ_DIV[c.unit] !== undefined;
+    const buildingSF = () => num($("totalSqft").value);
+    const qtyFromPct = (pct, unit) => { const sf = buildingSF(); return sf && pct !== null ? Math.round(sf * pct / 100 / (SQ_DIV[unit] || 1) * 100) / 100 : null; };
+    function setPctMode(on) {
+      form.pctMode = !!on;
+      $("toPctField").classList.toggle("hidden", !form.pctMode);
+      $("toQtyField").classList.toggle("hidden", form.pctMode || form.source !== "rs");
+      if (!form.pctMode) $("toPct").value = "";
+      const u = $("toUsePct"); if (u) u.onclick = e => { e.preventDefault(); setPctMode(true); updatePreview(); $("toPct").focus(); };
+    }
+    $("toUseQty").onclick = e => { e.preventDefault(); setPctMode(false); updatePreview(); $("toQty").focus(); };
+    $("toPct").addEventListener("input", updatePreview);
+    $("totalSqft").addEventListener("input", () => { if (takeoffs.some(t => t.pctOfSF)) renderTakeoffs(); });
+    $("toPct").addEventListener("keydown", e => { if (e.key === "Enter") addItem(); });
+
+    // A quantity can be worked out: "4+4" = 8, "3*12" = 24, "2x6" = 12
+    function evalQty(v) {
+      const t = String(v ?? "").replace(/,/g, "").replace(/[x×]/gi, "*").trim();
+      if (!t) return null;
+      if (!/^[\d.+\-*/() ]+$/.test(t)) return num(v);
+      try { const r = Function(`"use strict"; return (${t});`)(); return Number.isFinite(r) ? Math.round(r * 10000) / 10000 : null; } catch { return null; }
+    }
+    function formQty() {
+      return form.pctMode && form.picked ? qtyFromPct(evalQty($("toPct").value), form.picked.unit) : evalQty($("toQty").value);
+    }
     function formTotal() {
       if (form.source === "rs") {
-        const q = num($("toQty").value);
+        const q = formQty();
         return form.picked && q !== null ? q * form.picked.cost : null;
       }
       return num($("toActCost").value);
     }
     function updatePreview() {
       const t = formTotal();
-      $("toPreview").innerHTML = t === null ? "" : `Line total <b>${money2(t)}</b>${form.life !== null ? ` · ${lifeLabel(form.life)}` : ""}`;
+      const raw = $("toQty").value, q = evalQty(raw);
+      let calc = form.source === "rs" && q !== null && /[+\-*/x×]/i.test(raw.replace(/^-/, "")) ? `Quantity <b>${(+q.toFixed(4)).toLocaleString()}</b> · ` : "";
+      if (form.pctMode && form.picked) {
+        const pct = evalQty($("toPct").value), sf = buildingSF(), fq = qtyFromPct(pct, form.picked.unit);
+        const floorPct = takeoffs.filter(t => t.pctOfSF).reduce((s, t) => s + t.pctOfSF, 0) + (pct || 0);
+        $("toPctHint").innerHTML = !sf ? "Enter the building's Total sq ft on the Overview tab first."
+          : pct === null ? `Building: ${fmt(sf)} SF`
+          : `${pct}% of ${fmt(sf)} SF = ${fmt(sf * pct / 100)} SF${form.picked.unit === "S.Y." ? ` = <b>${(+fq.toFixed(2)).toLocaleString()} sq yd</b>` : ""} · flooring total ${(+floorPct.toFixed(1))}%${floorPct > 100 ? " (over 100%)" : ""}`;
+        calc = fq !== null ? `Quantity <b>${(+fq.toFixed(2)).toLocaleString()} ${esc(unitLabel(form.picked.unit))}</b> · ` : "";
+      }
+      $("toPreview").innerHTML = t === null ? "" : `${calc}Line total <b>${money2(t)}</b>${form.life !== null ? ` · ${lifeLabel(form.life)}` : ""}`;
     }
     ["toQty", "toActCost"].forEach(id => $(id).addEventListener("input", updatePreview));
 
@@ -1893,7 +1946,12 @@
       const rs = form.source === "rs";
       const basisId = +$("toBasis").value || null;
       const category = $("toCategory").value;
-      const qty = num($("toQty").value);
+      const pctOfSF = rs && form.pctMode ? evalQty($("toPct").value) : null;
+      if (rs && form.pctMode) {
+        if (!buildingSF()) { toast("Enter the building's Total sq ft on the Overview tab first."); return; }
+        if (pctOfSF === null || !(pctOfSF > 0)) { toast("Enter the % of the building's square feet."); return $("toPct").focus(); }
+      }
+      const qty = formQty();
       const actualName = $("toActName").value.trim();
       const actualCost = num($("toActCost").value);
 
@@ -1906,20 +1964,65 @@
       if (!category) { toast("Pick a category."); return $("toCategory").focus(); }
 
       takeoffs.push(rs
-        ? { id: nextId++, source: "rs", csi: form.picked.csi, name: form.picked.name, unit: form.picked.unit, unitCost: form.picked.cost, qty, total: qty * form.picked.cost, basisId, life: form.life, category }
+        ? { id: nextId++, source: "rs", csi: form.picked.csi, name: form.picked.name, unit: form.picked.unit, unitCost: form.picked.cost, qty, total: qty * form.picked.cost, basisId, life: form.life, category, ...(pctOfSF !== null ? { pctOfSF } : {}) }
         : { id: nextId++, source: "actual", csi: "", name: actualName, unit: "", unitCost: null, qty: null, total: actualCost, basisId, life: form.life, category });
 
       // Reset for the next item; keep the source and basis
-      form.picked = null; $("toPicked").innerHTML = ""; $("toQty").value = ""; $("toQtyLabel").textContent = "Quantity";
+      form.picked = null; $("toPicked").innerHTML = ""; $("toQty").value = ""; $("toQtyLabel").textContent = "Quantity"; setPctMode(false); $("toPctHint").innerHTML = "";
       $("toActName").value = ""; $("toActCost").value = ""; $("toCategory").value = ""; setLife(null);
       renderTakeoffs();
       toast("Item added.");
-      (rs ? toSearch : $("toActName")).focus();
+      // Straight on to the next item
+      const next = rs ? toSearch : $("toActName");
+      setTimeout(() => { next.focus(); next.scrollIntoView({ block: "center", behavior: "smooth" }); }, 0);
     }
+
+    // Quick add: a typical kitchen
+    $("presetKitchen").onclick = () => {
+      const basisId = +$("toBasis").value || null;
+      if (!basisId) { toast(bases.length ? "Pick the basis this comes out of first." : "Add a basis on the Overview tab first."); return $("toBasis").focus(); }
+      ["Microwave Oven", "Refrigerator 18-20 CF", "Cooking Range Min", "Dishwasher"].forEach(n => {
+        const c = CATALOG.find(x => x.name === n);
+        if (c) takeoffs.push({ id: nextId++, source: "rs", csi: c.csi, name: c.name, unit: c.unit, unitCost: c.cost, qty: 1, total: c.cost, basisId, life: suggestLife(c.category), category: c.category });
+      });
+      renderTakeoffs(); toast("Kitchen added: microwave, fridge, range and dishwasher."); toSearch.focus();
+    };
+
+    // Items that bring others with them: a sink brings its faucet and rough-in, and so on.
+    // The added lines follow the first one's quantity; delete one and it stays gone.
+    const SF_PER = { "S.F.": 1, "SF Surf": 1, "SF Hor.": 1, "SF Flr.": 1, "S.Y.": 9 };
+    const COMPANION_RULES = [
+      { test: c => /^Sink /.test(c.name) && !/Rough-In/.test(c.name), label: "sink",
+        adds: c => [{ name: "Faucet Kitchen", factor: 1 },
+                    { name: /Laundry/.test(c.name) ? "Sink Laundry Rough-In" : /Mop/.test(c.name) ? "Sink Mop Rough-In Floor" : "Sink Kitchen Rough-In", factor: 1 }] },
+      { test: c => c.name === "Coaxial Connector", label: "coax connectors", adds: () => [{ name: "Cable Coaxial (per 100 LF)", factor: 1.2 }] },
+      { test: c => c.name === "Data Outlet", label: "data outlets", adds: () => [{ name: "Data Box", factor: 1 }, { name: "Cable Data Cat 5e (per 100 LF)", factor: 1.2 }] },
+      { test: c => /^Concrete (Sidewalk|Paving)/.test(c.name), label: "concrete", adds: () => [{ name: "Grading Fine for Slab", area: true }] },
+      { test: c => /^Asphalt Paving/.test(c.name), label: "asphalt", adds: () => [{ name: "Grading Fine Large Area", area: true }] }
+    ];
+    function syncCompanions() {
+      const keep = new Set();
+      takeoffs.filter(t => !t.parentId && (t.source === "rs" || t.source === "exterior") && t.qty).forEach(pt => {
+        const c = CATALOG.find(x => x.csi === pt.csi); if (!c) return;
+        const rule = COMPANION_RULES.find(r => r.test(c)); if (!rule) return;
+        rule.adds(c).forEach(a => {
+          const cc = CATALOG.find(x => x.name === a.name); if (!cc || (pt.suppress || []).includes(cc.csi)) return;
+          const qty = Math.round((a.area ? pt.qty * (SF_PER[pt.unit] || 1) / (SF_PER[cc.unit] || 1) : pt.qty * a.factor) * 100) / 100;
+          let ln = takeoffs.find(t => t.parentId === pt.id && t.csi === cc.csi);
+          if (!ln) { ln = { id: nextId++, source: "rs", csi: cc.csi, name: cc.name, unit: cc.unit, unitCost: cc.cost, parentId: pt.id, parentLabel: rule.label, category: cc.category, life: pt.life }; takeoffs.push(ln); }
+          ln.qty = qty; ln.total = qty * ln.unitCost; ln.basisId = pt.basisId;
+          keep.add(ln.id);
+        });
+      });
+      takeoffs = takeoffs.filter(t => !t.parentId || keep.has(t.id));
+    }
+    const toSel = new Set();   // selected line items
 
     const basisName = id => bases.find(b => b.id === id)?.name || "(removed basis)";
 
     function renderTakeoffs() {
+      takeoffs.forEach(t => { if (t.pctOfSF) { const q = qtyFromPct(t.pctOfSF, t.unit); if (q !== null) { t.qty = q; t.total = q * t.unitCost; } } });
+      syncCompanions();
       // Basis dropdown follows the Bases tab
       const sel = $("toBasis"), keep = sel.value;
       sel.innerHTML = bases.length
@@ -1956,31 +2059,84 @@
           <td class="n">${takeoffs.length}</td><td class="n">${money(grand)}</td><td></td></tr>
         </tbody></table>` : `<div style="color:#9ca3af;font-size:13px">Totals show here once items are added.</div>`;
 
-      // Line items, grouped by basis
-      $("toItems").innerHTML = takeoffs.length ? `<table class="t"><thead><tr><th>Item</th><th>Source</th><th>Category</th><th>Life</th><th class="n">Qty</th><th class="n">Unit cost</th><th class="n">Total</th><th></th></tr></thead><tbody>
-        ${basisIds.map(id => `<tr class="group-row"><td colspan="8">${esc(basisName(id))}</td></tr>` + takeoffs.filter(t => t.basisId === id).map(t => `
-          <tr data-id="${t.id}">
-            <td>${esc(t.name)}${t.csi ? `<br><span class="csi">CSI ${t.csi}</span>` : ""}</td>
+      // Line items, grouped by basis; each item followed by the items it brought with it
+      const ordered = id => { const rows = takeoffs.filter(t => t.basisId === id && !t.parentId);
+        return rows.flatMap(t => [t, ...takeoffs.filter(c => c.parentId === t.id)]).concat(takeoffs.filter(c => c.basisId === id && c.parentId && !takeoffs.some(p => p.id === c.parentId))); };
+      const managed = t => t.source === "exterior" || t.source === "electrical";
+      [...toSel].forEach(id => { if (!takeoffs.some(t => t.id === id)) toSel.delete(id); });
+      const selectable = takeoffs.filter(t => !managed(t));
+      $("toItems").innerHTML = takeoffs.length ? `
+        <div class="to-bulk">
+          <label class="check"><input type="checkbox" id="toAll" ${selectable.length && selectable.every(t => toSel.has(t.id)) ? "checked" : ""}> Select all</label>
+          <span class="count">${toSel.size ? toSel.size + " selected" : "Tick items to multiply or delete them"}</span>
+          <span class="spacer"></span>
+          <input id="toMult" class="rowqty" placeholder="× 2" ${toSel.size ? "" : "disabled"}>
+          <button class="btn small" id="toMultBtn" ${toSel.size ? "" : "disabled"}>Multiply quantity</button>
+          <button class="btn small" id="toDelBtn" ${toSel.size ? "" : "disabled"}>Delete</button>
+        </div>
+        <table class="t"><thead><tr><th style="width:26px"></th><th>Item</th><th>Source</th><th>Category</th><th>Life</th><th class="n">Qty</th><th class="n">Unit cost</th><th class="n">Total</th><th></th></tr></thead><tbody>
+        ${basisIds.map(id => `<tr class="group-row"><td colspan="9">${esc(basisName(id))}</td></tr>` + ordered(id).map(t => `
+          <tr data-id="${t.id}" class="${t.parentId ? "child" : ""}">
+            <td>${managed(t) ? "" : `<input type="checkbox" data-sel ${toSel.has(t.id) ? "checked" : ""}>`}</td>
+            <td>${t.parentId ? "↳ " : ""}${esc(t.name)}${t.csi ? `<br><span class="csi">CSI ${t.csi}</span>` : ""}${t.parentId ? ` <span class="auto-tag">· added with ${esc(t.parentLabel || "item")}</span>` : ""}</td>
             <td><span class="src-tag ${t.source === "actual" ? "actual" : ""}">${t.source === "actual" ? "Actual cost" : t.source === "exterior" ? "Exterior" : t.source === "electrical" ? "Electrical" : "RS Means"}</span></td>
             <td>${esc(t.category)}</td>
             <td><select data-life ${t.source === "electrical" ? "disabled title='Set by the pins on the Electrical tab'" : ""}>${lives.filter(l => l || t.source === "actual").map(l => `<option value="${l}" ${t.life === l ? "selected" : ""}>${l ? l + " yr" : "Building"}</option>`).join("")}</select></td>
-            <td class="n">${t.qty !== null ? `${(+t.qty.toFixed(2)).toLocaleString()} <span class="csi">${esc(unitLabel(t.unit))}</span>` : "—"}</td>
-            <td class="n">${t.unitCost !== null ? money2(t.unitCost) : "—"}</td>
+            <td class="n">${t.qty === null || t.qty === undefined ? "—"
+              : t.pctOfSF ? `<input class="rowqty" data-pct value="${+t.pctOfSF.toFixed(2)}" title="% of the building's sq ft"> % <span class="csi">of SF</span><br><span class="csi">= ${(+(+t.qty).toFixed(2)).toLocaleString()} ${esc(unitLabel(t.unit))}</span>`
+              : t.source === "rs" && !t.parentId ? `<input class="rowqty" data-qty value="${+(+t.qty).toFixed(4)}" title="Type a number or a sum like 2+3"><button class="plus1" title="Add one more">＋</button> <span class="csi">${esc(unitLabel(t.unit))}</span>`
+              : `${(+(+t.qty).toFixed(2)).toLocaleString()} <span class="csi">${esc(unitLabel(t.unit))}</span>`}</td>
+            <td class="n">${t.unitCost !== null && t.unitCost !== undefined ? money2(t.unitCost) : "—"}</td>
             <td class="n"><b>${money2(t.total)}</b></td>
-            <td>${t.source === "exterior" || t.source === "electrical" ? `<span class="csi" title="Edit on the ${t.source === "exterior" ? "Exterior" : "Electrical"} tab">↗</span>` : `<button class="x" title="Remove">×</button>`}</td>
+            <td>${managed(t) ? `<span class="csi" title="Edit on the ${t.source === "exterior" ? "Exterior" : "Electrical"} tab">↗</span>` : `<button class="x" title="Remove">×</button>`}</td>
           </tr>`).join("")).join("")}
         </tbody></table>` : `<div style="color:#9ca3af;font-size:13px">Nothing added yet.</div>`;
 
+      const removeLines = list => {
+        list.forEach(t => { if (t.parentId) { const pt = takeoffs.find(p => p.id === t.parentId); if (pt) (pt.suppress ||= []).push(t.csi); } });
+        const ids = new Set(list.map(t => t.id));
+        takeoffs = takeoffs.filter(t => !ids.has(t.id)); ids.forEach(id => toSel.delete(id));
+        renderTakeoffs();
+      };
+      const setQty = (t, v) => { if (v === null || !(v > 0)) { toast("Enter a quantity above zero."); renderTakeoffs(); return; } t.qty = v; t.total = v * t.unitCost; renderTakeoffs(); };
       $("toItems").querySelectorAll("tr[data-id]").forEach(tr => {
-        const t = takeoffs.find(x => String(x.id) === tr.dataset.id);
+        const t = takeoffs.find(x => String(x.id) === tr.dataset.id); if (!t) return;
         tr.querySelector("[data-life]").onchange = e => {
           t.life = +e.target.value;
           if (t.source === "exterior") { const it = exItems.find(i => i.id === t.extItemId); if (it) it.life = t.life; renderExTally(); }
           renderTakeoffs();
         };
+        const sel = tr.querySelector("[data-sel]"); if (sel) sel.onchange = () => { sel.checked ? toSel.add(t.id) : toSel.delete(t.id); renderTakeoffs(); };
+        const q = tr.querySelector("[data-qty]");
+        if (q) { q.onchange = () => setQty(t, evalQty(q.value)); q.onkeydown = e => { if (e.key === "Enter") q.blur(); }; }
+        const p1 = tr.querySelector(".plus1"); if (p1) p1.onclick = () => setQty(t, (t.qty || 0) + 1);
+        const pc = tr.querySelector("[data-pct]");
+        if (pc) { pc.onchange = () => { const v = evalQty(pc.value); if (v === null || !(v > 0)) { toast("Enter a % above zero."); return renderTakeoffs(); } t.pctOfSF = v; renderTakeoffs(); }; pc.onkeydown = e => { if (e.key === "Enter") pc.blur(); }; }
         const x = tr.querySelector(".x");
-        if (x) x.onclick = () => { takeoffs = takeoffs.filter(y => y !== t); renderTakeoffs(); };
+        if (x) x.onclick = () => removeLines([t]);
       });
+      const all = $("toAll");
+      if (all) all.onchange = () => { selectable.forEach(t => all.checked ? toSel.add(t.id) : toSel.delete(t.id)); renderTakeoffs(); };
+      const mb = $("toMultBtn");
+      if (mb) mb.onclick = () => {
+        const n = evalQty($("toMult").value.replace(/^\s*[×x*]\s*/, ""));
+        if (n === null || !(n > 0)) { toast("Enter what to multiply by, like 2."); return $("toMult").focus(); }
+        let skipped = 0;
+        takeoffs.filter(t => toSel.has(t.id)).forEach(t => {
+          if (t.pctOfSF) t.pctOfSF = Math.round(t.pctOfSF * n * 100) / 100;
+          else if (t.source === "rs" && !t.parentId && t.qty) { t.qty = Math.round(t.qty * n * 10000) / 10000; t.total = t.qty * t.unitCost; }
+          else if (t.source === "actual") t.total = t.total * n;
+          else skipped++;
+        });
+        renderTakeoffs();
+        toast(`Multiplied by ${n}.${skipped ? " Lines added with an item follow that item's quantity." : ""}`);
+      };
+      const db = $("toDelBtn");
+      if (db) db.onclick = () => {
+        const list = takeoffs.filter(t => toSel.has(t.id));
+        if (list.length > 1 && !confirm(`Delete ${list.length} line items?`)) return;
+        removeLines(list);
+      };
     }
 
 
@@ -3663,7 +3819,7 @@
         <p>${longDate(repDate)}</p>
         <p>${E(F("letterAddressee") || tp)}<br>Re: Cost segregation study of ${E(addr)}</p>
         <p>As requested, we have completed a cost segregation study of the property above for ${E(tp)}. The study identifies the parts of the property that qualify for shorter recovery periods under the Modified Accelerated Cost Recovery System (MACRS), assigns a cost to each, and reconciles every dollar back to the depreciable basis.</p>
-        <p>The study uses the detailed engineering cost estimate approach described in the IRS Cost Segregation Audit Techniques Guide. Each component was identified through ${E((F("siteVisitType") || "a site inspection").toLowerCase())}${visitDate ? ` on ${longDate(visitDate)}` : ""} and a review of the purchase documents, quantified, priced with published RSMeans construction cost data, and adjusted so the total ties to the actual depreciable basis.</p>
+        <p>The study uses the detailed engineering cost estimate approach described in the IRS Cost Segregation Audit Techniques Guide. Each component was identified through ${E(({ "Virtual": "a virtual walkthrough", "In person": "an in-person site visit", "Photos/videos": "a review of photos and videos" })[F("siteVisitType")] || "a site inspection")}${visitDate ? ` on ${longDate(visitDate)}` : ""} and a review of the purchase documents, quantified, priced with published RSMeans construction cost data, and adjusted so the total ties to the actual depreciable basis.</p>
         <h3>Results</h3>
         ${resultTable}
         <div class="box">Segregated into 5, 7 and 15-year property: <b>${money(r.segregated)} (${pct(r.segPct)})</b>.
@@ -3985,6 +4141,7 @@
     (async () => {
       try { await restore(); } catch (e) { console.error(e); }
       try { sigData = (await idb("kv", "readonly", s => s.get("signature"))) || null; } catch {}
+      if (!$("firmName").value.trim()) $("firmName").value = "Vista Cost Segregation";
       renderReview();
       restoring = false;
       try { await openDb(); setSaveState(docs.length || bases.length || takeoffs.length ? "✓ Saved" : ""); }
