@@ -996,6 +996,7 @@
 
   <script src="vendor/rsmeans-catalog.js"></script>
   <script src="vendor/cci-2026.js"></script>
+  <script src="vendor/hci-2026.js"></script>
   <script src="vendor/pdf.min.js"></script>
   <script>
     const tabs = [
@@ -3273,7 +3274,29 @@
       h.innerHTML = !c ? "Sets the location adjustment (City Cost Index)" : c.missing ? `<span style="color:#e5484d">Not in the ${window.CCI_YEAR} City Cost Index. Location stays at 100%.</span>` : `Location adjustment <b>${(c.f * 100).toFixed(1)}%</b> · ${esc(c.city)}, ${c.st} (CCI ${c.total})`;
     }
     ["zip", "address"].forEach(id => $(id).addEventListener("input", () => { updateZipHint(); if (typeof renderDepAdj === "function") renderDepAdj(); updateChrome(); }));
-    const HISTORICAL_FACTOR = 1;    // historical index: left off for now
+    // Historical adjustment: RSMeans Historical Cost Index (national) for the in-service year ÷ the index for the RSMeans data year
+    function hciFor(y) {
+      const t = window.HCI_NATIONAL || {}; if (t[y]) return { v: t[y], est: false };
+      const ys = Object.keys(t).map(Number).sort((a, b) => a - b);
+      const lo = ys.filter(x => x < y).pop(), hi = ys.find(x => x > y);
+      if (lo === undefined || hi === undefined) return null;
+      return { v: t[lo] + (t[hi] - t[lo]) * (y - lo) / (hi - lo), est: true };
+    }
+    function histInfo() {
+      const b = bases.find(x => x.id === defaultBasisId()) || bases[0];
+      const iso = (b && b.pisDate) || toISODate($("inServiceDate").value) || toISODate($("acquisitionDate").value) || "";
+      const pisY = +(String(iso).match(/^(\d{4})/) || [])[1] || null;
+      const tbl = Object.keys(window.HCI_NATIONAL || {}).map(Number);
+      const latest = tbl.length ? Math.max(...tbl) : null;
+      const relY = +((rsModel && String(rsModel.release || "").match(/(19|20)\d{2}/)) || [])[0] || latest;
+      const dataY = Math.min(relY || latest, latest);
+      if (!pisY || !dataY) return { f: 1, missing: true };
+      const a = hciFor(Math.min(pisY, latest)), c = hciFor(dataY);
+      if (!a || !c) return { f: 1, missing: true, pisY };
+      return { f: a.v / c.v, pisY, dataY, from: a.v, to: c.v, est: a.est };
+    }
+    const histFactor = () => histInfo().f;
+    const hciLabel = () => { const h = histInfo(); return h.missing ? (h.pisY ? `No index for ${h.pisY}` : "Enter the in-service date") : `HCI ${h.pisY} ${h.from.toFixed(1)}${h.est ? " (interpolated)" : ""} ÷ ${h.dataY} ${h.to.toFixed(1)}`; };
     $("daReconcile").addEventListener("input", () => { renderDepAdj(); updateChrome(); });
 
     // The SF-model figures the study uses, per square foot
@@ -3376,7 +3399,7 @@
       const ind = indirectCalc(dep, trade);
       const hard = dep - ind.pool;
       const ratio = hard > 0 ? ind.pool / hard : 0;
-      const r = { dep, sf, rsPSF, usedKey, sfv: v, reconcile, location: locFactor(), historical: HISTORICAL_FACTOR, missing, ok: !missing.length,
+      const r = { dep, sf, rsPSF, usedKey, sfv: v, reconcile, location: locFactor(), historical: histFactor(), missing, ok: !missing.length,
                   lines, ind, trade, hard, ratio };
       const isEst = l => l.type === "Estimate";
       r.estRaw = sum(lines.filter(isEst));
@@ -3386,10 +3409,10 @@
       const finish = l => { l.indirect = l.direct === null ? null : l.direct * ratio; l.tot = l.direct === null ? null : l.direct + l.indirect; };
       if (!r.ok) { lines.forEach(l => { l.adj = l.type === "Actual" ? 1 : null; l.direct = l.type === "Actual" ? l.total : null; finish(l); }); return r; }
       r.rsCost = sf * rsPSF;
-      r.adjRS = r.rsCost * r.location * HISTORICAL_FACTOR * reconcile;
+      r.adjRS = r.rsCost * r.location * r.historical * reconcile;
       r.depAdjRaw = r.adjRS > 0 ? r.leftToEstimate / r.adjRS : 0;
       r.sysFactor = rsPSF ? (hard / sf) / rsPSF : 1;
-      const adjAt = d => r.location * HISTORICAL_FACTOR * d;
+      const adjAt = d => r.location * r.historical * d;
       const estShort = sum(lines.filter(l => isEst(l) && l.life > 0));
       const segAt = d => (r.actualShort + estShort * adjAt(d)) * (1 + ratio) / dep;
       r.segAtRaw = segAt(r.depAdjRaw);
@@ -3435,7 +3458,7 @@
         <tr><td></td><td>Property size <span class="sub">Total sq ft on Overview</span></td><td class="n">${r.sf ? fmt(r.sf) + " SF" : "—"}</td></tr>
         <tr><td class="op">×</td><td>RSMeans cost per SF <span class="sub">${r.usedKey === "subtotal" ? "Subtotal, before contractor and architect fees" : "Total, including fees"}${rsModel ? " · " + esc(rsModel.file) : ""}</span></td><td class="n">${r.rsPSF ? money2(r.rsPSF) : "—"}</td></tr>
         <tr><td class="op">×</td><td>Location adjustment <span class="sub">City Cost Index · ${esc(locLabel())}</span></td><td class="n ${cciLookup() && !cciLookup().missing ? "" : "pending"}">${locPct()}</td></tr>
-        <tr><td class="op">×</td><td>Historical adjustment</td><td class="n pending">100% · left off for now</td></tr>
+        <tr><td class="op">×</td><td>Historical adjustment <span class="sub">${esc(hciLabel())}</span></td><td class="n ${histInfo().missing ? "pending" : ""}">${(histFactor() * 100).toFixed(2)}%</td></tr>
         <tr><td class="op">×</td><td>Reconcile adjustment</td><td class="n">${pctS(r.reconcile)}</td></tr>
         <tr class="res"><td class="op">=</td><td>Adjusted RSMeans cost</td><td class="n">${r.ok ? money(r.adjRS) : "—"}</td></tr></table>`;
       $("daModel").querySelectorAll("#daBaseSeg button").forEach(b => b.onclick = () => { daModelBase = b.dataset.b; renderDepAdj(); updateChrome(); });
@@ -3476,7 +3499,7 @@
 
       $("daAdj").innerHTML = `<table class="calc">
         <tr><td></td><td>Location adjustment <span class="sub">${esc(locLabel())}</span></td><td class="n ${cciLookup() && !cciLookup().missing ? "" : "pending"}">${locPct()}</td></tr>
-        <tr><td class="op">×</td><td>Historical adjustment</td><td class="n pending">100%</td></tr>
+        <tr><td class="op">×</td><td>Historical adjustment <span class="sub">${esc(hciLabel())}</span></td><td class="n ${histInfo().missing ? "pending" : ""}">${(histFactor() * 100).toFixed(2)}%</td></tr>
         <tr><td class="op">×</td><td>Depreciation adjustment</td><td class="n">${pctS(r.depAdj)}</td></tr>
         <tr class="res"><td class="op">=</td><td>Adjustment factor, short-life estimates <span class="sub">Applied line by line to estimated 5, 7 and 15-year items. Actual costs aren't adjusted.</span></td><td class="n">${r.adjFactor.toFixed(3)}</td></tr>
       </table>
@@ -3524,7 +3547,7 @@
       const pctS = v => (v * 100).toFixed(1) + "%";
       $("ucdHead").innerHTML = r.ok
         ? `<div class="da-big" style="gap:18px"><div class="pct" style="font-size:40px">${r.adjFactor.toFixed(3)}</div>
-            <div class="eq">Short-life estimates × <b>${r.adjFactor.toFixed(3)}</b> (location ${locPct()} × historical 100% × depreciation adjustment ${pctS(r.depAdj)}).<br>
+            <div class="eq">Short-life estimates × <b>${r.adjFactor.toFixed(3)}</b> (location ${locPct()} × historical ${(histFactor() * 100).toFixed(2)}% × depreciation adjustment ${pctS(r.depAdj)}).<br>
             Plumbing, HVAC and roofing × <b>${r.sysFactor.toFixed(3)}</b> (building systems factor). Actual costs and electrical's building share stay as they are.<br>
             Indirect = direct × <b>${pctS(r.ratio)}</b> (Schedule 3 pool ÷ hard costs).</div></div>`
         : `<div class="card" style="text-align:left;margin-top:0"><b>The adjustment factor isn't ready yet</b>Add ${r.missing.join(", ")}. Lines show below without it.</div>`;
@@ -3750,7 +3773,7 @@
         </div>
         <div class="gl-row gl-5">
           ${card(pc(r.location), "Location adjustment", esc(locLabel()))}
-          ${card(pc(r.historical), "Historical adjustment")}
+          ${card(pc(r.historical), "Historical adjustment", esc(hciLabel()))}
           ${card(pc(r.depAdj), "Depreciation adjustment")}
           ${card(pc(r.reconcile), "Reconciliation")}
           ${card(r.adjFactor.toFixed(3), "Adjustment factor", "Applied to estimated short-life lines")}
@@ -4243,7 +4266,8 @@
         <h3>Sources of data</h3>
         <ul>
           <li>RSMeans construction cost data (Gordian)${release ? `: ${E(release)}` : ""}, used for unit costs of each component and for the square-foot model of the building.</li>
-          <li>${(() => { const c = cciLookup(); return c && !c.missing ? `RSMeans City Cost Index (${window.CCI_YEAR}) for ${E(c.city)}, ${E(c.st)} (ZIP ${E(c.zip.slice(0, 3))}xx): total index ${c.total}, applied as a ${(c.f * 100).toFixed(1)}% location adjustment to the national-average square-foot model. Historical cost adjustment: applied at 100%.` : "Location (City Cost Index) and historical cost adjustments: applied at 100% in this study."; })()}</li>
+          <li>${(() => { const c = cciLookup(); return c && !c.missing ? `RSMeans City Cost Index (${window.CCI_YEAR}) for ${E(c.city)}, ${E(c.st)} (ZIP ${E(c.zip.slice(0, 3))}xx): total index ${c.total}, applied as a ${(c.f * 100).toFixed(1)}% location adjustment to the national-average square-foot model.` : "Location (City Cost Index) adjustment: applied at 100% in this study."; })()}</li>
+          <li>${(() => { const h = histInfo(); return h.missing ? "Historical cost adjustment: applied at 100% in this study." : `RSMeans Historical Cost Index (national 30-city average, 1993 = 100): ${h.from.toFixed(1)} for ${h.pisY}${h.est ? " (interpolated between published years)" : ""} ÷ ${h.to.toFixed(1)} for ${h.dataY}, a ${(h.f * 100).toFixed(2)}% historical adjustment bringing current costs back to the year placed in service.`; })()}</li>
           <li>Purchase documents${docList.length ? `: ${E(docList.join(", "))}` : ""}.</li>
           <li>${E(F("siteVisitType") || "Site inspection")}${visitDate ? ` on ${isoToUS(visitDate)}` : ""}${F("inspector") ? ` by ${E(F("inspector"))}` : ""}.</li>
           <li>IRS Cost Segregation Audit Techniques Guide (Publication 5653); Rev. Proc. 87-56; IRC §§168, 1245 and 1250.</li>
