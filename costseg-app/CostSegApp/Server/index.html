@@ -56,6 +56,9 @@
     }
 
     /* Top bar: brand, then the study steps as tabs */
+    /* Tabs stay pinned: the header sticks with its logo row scrolled off, leaving the tab strip on top */
+    :root { --toprow: 84px; --navh: 46px; --barh: 33px; --stick: calc(var(--navh) + var(--barh)); }
+    .topbar { position: sticky; top: calc(-1 * var(--toprow)); z-index: 30; }
     .topbar { background: var(--side); color: #e8e3d6; border-bottom: 3px solid transparent; border-image: linear-gradient(90deg, #ff4fd8, #a78bfa, #22d3ee, #a3e635, #facc15) 1; }
     .top-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px 12px; }
     .brand { display: flex; align-items: center; gap: 11px; }
@@ -101,7 +104,7 @@
     /* Study summary bar: one slim line */
     .content { min-width: 0; }
     .studybar {
-      position: sticky; top: 0; z-index: 25; background: var(--paper); border-bottom: 1px solid var(--line);
+      position: sticky; top: var(--navh); z-index: 25; background: var(--paper); border-bottom: 1px solid var(--line);
       display: flex; align-items: baseline; gap: 18px; padding: 7px max(32px, calc((100% - 1240px) / 2 + 32px));
       font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden;
     }
@@ -117,7 +120,7 @@
     /* Overview: workpapers left, details + bases right */
     .combo { display: grid; grid-template-columns: minmax(0, 1fr) 470px; gap: 22px; align-items: start; margin-top: 8px; }
     .combo-h { font-family: var(--serif); font-size: 20px; font-weight: 600; color: var(--navy); margin: 14px 0 0; }
-    .combo-right { position: sticky; top: 44px; max-height: calc(100vh - 56px); overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+    .combo-right { position: sticky; top: calc(var(--stick) + 10px); max-height: calc(100vh - var(--stick) - 22px); overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
     .combo-right .section { margin-top: 12px; padding: 18px; }
     .combo-right .grid, .combo-right .grid.four { grid-template-columns: 1fr 1fr; gap: 12px 14px; }
     .combo-right .field.two { grid-column: span 2; }
@@ -224,7 +227,7 @@
     .doc-pill .del:hover { opacity: 1; color: #dc2626; }
 
     .palette {
-      position: sticky; top: 38px; z-index: 20;
+      position: sticky; top: calc(var(--stick) + 4px); z-index: 20;
       margin-top: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
       padding: 12px 14px; box-shadow: 0 4px 14px var(--navy)10;
     }
@@ -254,7 +257,7 @@
     .page-row { display: flex; gap: 16px; margin-bottom: 22px; align-items: flex-start; }
     .page-side {
       width: 230px; flex-shrink: 0; background: var(--paper); border: 1px solid var(--line);
-      border-radius: 8px; padding: 12px; position: sticky; top: 152px; font-size: 13px;
+      border-radius: 8px; padding: 12px; position: sticky; top: calc(var(--stick) + 14px); font-size: 13px;
     }
     .page-side h4 { margin: 0 0 8px; font-size: 13px; color: var(--navy); }
     .page-side .none { color: #a39e90; font-size: 12px; }
@@ -464,7 +467,7 @@
 
     /* Exterior */
     .ex-wrap { display: grid; grid-template-columns: 270px 1fr; gap: 12px; margin-top: 16px; align-items: start; }
-    .ex-panel { position: sticky; top: 40px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px; max-height: calc(100vh - 60px); overflow-y: auto; }
+    .ex-panel { position: sticky; top: calc(var(--stick) + 6px); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px; max-height: calc(100vh - var(--stick) - 20px); overflow-y: auto; }
     .ex-panel h4 { margin: 14px 0 8px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
     .ex-panel h4:first-child { margin-top: 0; }
     .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
@@ -503,7 +506,7 @@
     .ex-bar .scale-ok { color: var(--good); font-weight: 600; }
     .ex-bar .scale-no { color: #e5484d; font-weight: 600; }
     .ex-hint { margin-left: auto; color: var(--muted); font-size: 12px; }
-    .ex-stage { position: relative; overflow: auto; height: calc(100vh - 96px); min-height: 420px; background: #6b7280; overscroll-behavior: contain; }
+    .ex-stage { position: relative; overflow: auto; height: calc(100vh - var(--stick) - 60px); min-height: 420px; background: #6b7280; overscroll-behavior: contain; }
     #exDrop.compact { padding: 10px 14px; }
     .ex-auto { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; background: var(--paper); }
     .ex-auto > b { display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
@@ -2273,7 +2276,7 @@
     // Bring the plan up so it fills the window under the sticky header
     function exScrollToViewer() {
       const v = document.querySelector("#exWrap .ex-viewer"); if (!v) return;
-      const bar = document.querySelector(".studybar"), head = bar ? bar.offsetHeight : 0;   // the only part of the header that stays put
+      const head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--stick-px")) || 0;   // pinned tabs + study bar
       window.scrollBy({ top: v.getBoundingClientRect().top - head - 6 });
     }
     function exRenderDocs() {
@@ -3486,6 +3489,21 @@
     }
 
     // ---------- Unit Cost Detail (Schedule 2) ----------
+    // Takeoffs can be rough (the same CSI added many times); the schedule shows one clean line per CSI item, life and price
+    function mergeLines(lines) {
+      const out = [], at = new Map();
+      const add = (a, b) => a === null || a === undefined ? (b ?? null) : b === null || b === undefined ? a : a + b;
+      for (const l of lines) {
+        if (l.type === "Remainder" || l.type === "SF Model") { out.push(l); continue; }
+        const key = [l.type, l.csi || "", l.name, l.life, l.unit || "", l.unitCost == null ? "" : (+l.unitCost).toFixed(4), l.adj == null ? "" : (+l.adj).toFixed(6), l.category || ""].join("|");
+        const m = at.get(key);
+        if (!m) { const c = { ...l, merged: 1 }; at.set(key, c); out.push(c); continue; }
+        m.qty = m.qty == null || l.qty == null ? null : m.qty + l.qty;
+        ["total", "direct", "indirect", "tot"].forEach(k => m[k] = add(m[k], l[k]));
+        m.merged++;
+      }
+      return out;
+    }
     function renderUCD(r) {
       const pctS = v => (v * 100).toFixed(1) + "%";
       $("ucdHead").innerHTML = r.ok
@@ -3494,14 +3512,14 @@
             Plumbing, HVAC and roofing × <b>${r.sysFactor.toFixed(3)}</b> (building systems factor). Actual costs and electrical's building share stay as they are.<br>
             Indirect = direct × <b>${pctS(r.ratio)}</b> (Schedule 3 pool ÷ hard costs).</div></div>`
         : `<div class="card" style="text-align:left;margin-top:0"><b>The adjustment factor isn't ready yet</b>Add ${r.missing.join(", ")}. Lines show below without it.</div>`;
-      const lines = r.lines;
+      const lines = mergeLines(r.lines);
       if (!lines.length) { $("ucdTable").innerHTML = `<div class="pending">Add line items on Takeoffs or Exterior.</div>`; return; }
       const groups = [5, 7, 15, 0].map(l => ({ life: l, rows: lines.filter(x => x.life === l) })).filter(g => g.rows.length);
       const S = (rows, k) => rows.reduce((s, x) => s + (x[k] || 0), 0);
       const cell = v => v === null || v === undefined ? "—" : money2(v);
       const row = x => `<tr>
           <td><span class="csi">${esc(x.csi || "")}</span></td>
-          <td>${esc(x.name)}</td>
+          <td>${esc(x.name)}${x.merged > 1 ? ` <span class="csi" title="Combined from ${x.merged} takeoff lines">· ${x.merged} lines</span>` : ""}</td>
           <td>${x.type === "Remainder" ? "" : `<span class="src-tag ${x.type === "Actual" ? "actual" : ""}">${x.type}</span>`}</td>
           <td class="n">${x.qty !== null && x.qty !== undefined ? (+(+x.qty).toFixed(2)).toLocaleString() : ""}</td>
           <td>${esc(x.unit || "")}</td>
@@ -3746,7 +3764,19 @@
 
     // ---------- Study summary bar and step checkmarks ----------
     function basisDepreciable(b) { return b.kind === KINDS[0] ? depreciable(b) : num(b.amount); }
+    // Measure the pinned header so sticky panels sit just under it
+    function measureSticky() {
+      const root = document.documentElement.style, tr = document.querySelector(".top-row"), nav = $("tabs"), bar = $("studyBar");
+      if (!tr || !nav) return;
+      const navH = nav.offsetHeight + 3;   // + rainbow border
+      root.setProperty("--toprow", tr.offsetHeight + "px");
+      root.setProperty("--navh", navH + "px");
+      root.setProperty("--barh", (bar ? bar.offsetHeight : 0) + "px");
+      root.setProperty("--stick-px", navH + (bar ? bar.offsetHeight : 0));
+    }
+    window.addEventListener("resize", measureSticky);
     function updateChrome() {
+      requestAnimationFrame(measureSticky);
       const studyNo = $("studyNumber").value.trim();
       const addr = $("address").value.trim();
       const owner = $("taxpayerEntity").value.trim();
@@ -4032,7 +4062,7 @@
           <tr class="tot"><td>§481(a) adjustment (negative = deduction in ${d.Y})</td><td class="n">${money(-d.adj481)}</td></tr></tbody></table>` : ""}`;
 
       const ucd = `<table class="sm"><thead><tr><th>CSI</th><th>Description</th><th>Type</th><th class="n">Qty</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Total</th><th class="n">Adj.</th><th class="n">Direct</th><th class="n">Indirect</th><th class="n">Total</th></tr></thead><tbody>
-        ${[5, 7, 15, 0].map(l => { const rows = r.lines.filter(x => x.life === l); if (!rows.length) return "";
+        ${[5, 7, 15, 0].map(l => { const rows = mergeLines(r.lines.filter(x => x.life === l)); if (!rows.length) return "";
           return `<tr class="grp"><td colspan="11">${l ? l + "-year property" : "Building"}</td></tr>` + rows.map(x => `<tr><td>${E(x.csi || "")}</td><td>${E(x.name)}</td><td>${x.type === "Remainder" ? "" : x.type}</td>
             <td class="n">${x.qty != null ? (+(+x.qty).toFixed(2)).toLocaleString() : ""}</td><td>${E(x.unit || "")}</td><td class="n">${x.unitCost != null ? c2(x.unitCost) : ""}</td>
             <td class="n">${x.type === "Actual" || x.type === "Remainder" ? "" : c2(x.total)}</td><td class="n">${x.type === "Actual" || x.type === "Remainder" ? "" : x.adj.toFixed(3)}</td>
