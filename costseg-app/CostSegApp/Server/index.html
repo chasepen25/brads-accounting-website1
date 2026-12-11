@@ -706,7 +706,7 @@
         <div class="field"><label for="landValue">Land value</label><input id="landValue"></div>
         <div class="field"><label for="acquisitionDate">Acquisition date</label><input id="acquisitionDate" class="date" inputmode="numeric" placeholder="MM/DD/YYYY"></div>
         <div class="field"><label for="inServiceDate">In-service date</label><input id="inServiceDate" class="date" inputmode="numeric" placeholder="MM/DD/YYYY"></div>
-        <div class="field"><label for="priorDepr">Prior depreciation taken</label><input id="priorDepr"></div>
+        <div class="field"><label for="priorDepr">Prior depreciation taken</label><input id="priorDepr"><div class="fhint">Total claimed before this year. Blank = normal straight-line was taken; 0 = none taken</div></div>
         <div class="field wide"><label for="workpaperNotes">Notes</label><textarea id="workpaperNotes"></textarea></div>
       </div>
     </div>
@@ -1827,6 +1827,8 @@
 
     // ---------- Takeoffs ----------
     const CATALOG = (window.RS_CATALOG || []).map(r => ({ csi: r[0], name: r[1], unit: r[2], cost: r[3], desc: r[4], category: r[5], oldName: r[6] }));
+    // Schedules show RSMeans' own description for a CSI line, not the short name used in the app
+    const csiDesc = x => { const c = x.csi && CATALOG.find(k => k.csi === x.csi && k.name === x.name) || x.csi && CATALOG.find(k => k.csi === x.csi); return (c && c.desc) || x.name; };
     const CATEGORIES = [...new Set(CATALOG.map(c => c.category))].filter(c => c !== "Other").sort().concat("Other");
     const UNIT_LABEL = {
       "L.F.": "Linear ft", "S.F.": "Sq ft", "Ea.": "Each", "Opng.": "Each opening", "Pair": "Pair", "S.Y.": "Sq yd",
@@ -3558,7 +3560,7 @@
       const cell = v => v === null || v === undefined ? "—" : money2(v);
       const row = x => `<tr>
           <td><span class="csi">${esc(x.csi || "")}</span></td>
-          <td>${esc(x.name)}${x.merged > 1 ? ` <span class="csi" title="Combined from ${x.merged} takeoff lines">· ${x.merged} lines</span>` : ""}</td>
+          <td>${esc(csiDesc(x))}${csiDesc(x) !== x.name ? ` <span class="csi">· ${esc(x.name)}</span>` : ""}${x.merged > 1 ? ` <span class="csi" title="Combined from ${x.merged} takeoff lines">· ${x.merged} lines</span>` : ""}</td>
           <td>${x.type === "Remainder" ? "" : `<span class="src-tag ${x.type === "Actual" ? "actual" : ""}">${x.type}</span>`}</td>
           <td class="n">${x.qty !== null && x.qty !== undefined ? (+(+x.qty).toFixed(2)).toLocaleString() : ""}</td>
           <td>${esc(x.unit || "")}</td>
@@ -3734,9 +3736,12 @@
         const accFiledCalc = py ? Array.from({ length: Math.max(0, Y - py) }, (_, i) => filedAt(py + i)).reduce((s, v) => s + v, 0) : 0;
         const entered = num(b.fedDepr);
         const accFiled = entered !== null ? entered : accFiledCalc;
+        // Years before the year of change show what was actually claimed: none if nothing was taken, scaled if a different total was entered
+        const takenScale = accFiledCalc > 0.005 ? accFiled / accFiledCalc : 0;
+        const takenAt = yr => yr < Y ? filedAt(yr) * takenScale : filedAt(yr);
         const mine = rows.filter(x => x.basis === b);
         const accAfter = py ? mine.reduce((s, x) => s + Array.from({ length: Math.max(0, Y - py) }, (_, i) => x.at(py + i)).reduce((a, v) => a + v, 0), 0) : 0;
-        return { b, dep, py, filedAt, accFiled, accFiledCalc, entered, accAfter, adj481: accAfter - accFiled,
+        return { b, dep, py, filedAt, takenAt, accFiled, accFiledCalc, entered, accAfter, adj481: accAfter - accFiled,
                  yearYBefore: filedAt(Y), yearYAfter: mine.reduce((s, x) => s + x.yearY, 0) };
       });
       out.adj481 = out.byBasis.reduce((s, x) => s + x.adj481, 0);
@@ -3748,7 +3753,7 @@
       // Year by year, as filed vs reclassified
       out.years = out.firstYear ? Array.from({ length: Math.max(0, Y - out.firstYear + 1) }, (_, i) => {
         const yr = out.firstYear + i;
-        const before = out.byBasis.reduce((s, x) => s + x.filedAt(yr), 0), after = rows.reduce((s, x) => s + x.at(yr), 0);
+        const before = out.byBasis.reduce((s, x) => s + x.takenAt(yr), 0), after = rows.reduce((s, x) => s + x.at(yr), 0);
         return { yr, before, after, diff: after - before };
       }) : [];
       return out;
@@ -4133,12 +4138,16 @@
         const y0 = d.firstYear;
         let cum = 0;
         const yrs = [];
+        // A look-back study changes nothing already filed: earlier years stay as filed, the catch-up (§481(a)) lands in the year of change
+        const lookBackBA = y0 && y0 < d.Y;
         if (y0) for (let yr = y0; yr <= y0 + 60; yr++) {
-          const before = d.byBasis.reduce((t, x) => t + x.filedAt(yr), 0), after = d.rows.reduce((t, x) => t + x.at(yr), 0);
+          const before = d.byBasis.reduce((t, x) => t + x.takenAt(yr), 0);
+          const sched = d.rows.reduce((t, x) => t + x.at(yr), 0);
+          const after = lookBackBA && yr < d.Y ? before : lookBackBA && yr === d.Y ? sched + d.adj481 : sched;
           if (yr > Math.max(d.Y, y0 + 1) && before < 0.005 && after < 0.005) break;
           cum += after - before; yrs.push({ yr, before, after, diff: after - before, cum });
         }
-        const first = yrs[0];
+        const first = lookBackBA ? yrs.find(y => y.yr === d.Y) : yrs[0];
         return `<p>Without the study, the full ${money(depAll)} depreciable basis is treated as building and recovered over ${bLife} years on a straight line. With the study, ${money(short)} (${pct(short)}) is reclassified to shorter-life property, which moves deductions into the early years. Total depreciation over the life of the property is the same; the study changes when it is taken.</p>
         <h3>Allocation of the depreciable basis</h3>
         <div class="ba-vis"><div><span>Without study</span>${bar([{ l: 0, v: depAll }])}</div><div><span>With study</span>${bar([...cls, { l: 0, v: bld }])}</div>
@@ -4147,12 +4156,12 @@
           ${cls.map(x => `<tr><td>${x.l}-year property</td><td class="n">${money(0)}</td><td class="n">${money(x.v)}</td><td class="n">+${money(x.v)}</td><td class="n">${pct(x.v)}</td></tr>`).join("")}
           <tr><td>Building (${bLife}-year)</td><td class="n">${money(depAll)}</td><td class="n">${money(bld)}</td><td class="n">−${money(depAll - bld)}</td><td class="n">${pct(bld)}</td></tr>
           <tr class="tot"><td>Total depreciable basis</td><td class="n">${money(depAll)}</td><td class="n">${money(short + bld)}</td><td class="n">${money(0)}</td><td class="n">100.0%</td></tr></tbody></table>
-        ${first ? `<h3>First-year depreciation (${first.yr})</h3>
+        ${first ? `<h3>${lookBackBA ? `Depreciation in the year of change (${first.yr})` : `First-year depreciation (${first.yr})`}</h3>
         <div class="ba-vis"><div><span>Without study</span><div class="ba-bar ba-one"><div style="width:${Math.max(1, first.before / Math.max(first.after, first.before) * 100)}%;background:#9aa4b2"></div></div><b>${money(first.before)}</b></div>
           <div><span>With study</span><div class="ba-bar ba-one"><div style="width:${Math.max(1, first.after / Math.max(first.after, first.before) * 100)}%;background:#2563eb"></div></div><b>${money(first.after)}</b></div></div>
-        <p>The study increases first-year depreciation by <b>${money(first.diff)}</b>${first.before > 0.5 ? `, ${(first.after / first.before).toFixed(1)} times the deduction without it` : ""}.</p>
+        <p>The study increases ${lookBackBA ? `${first.yr} depreciation, including the §481(a) catch-up,` : "first-year depreciation"} by <b>${money(first.diff)}</b>${first.before > 0.5 ? `, ${(first.after / first.before).toFixed(1)} times the deduction without it` : ""}.</p>
         <h3>Full ${bLife}-year depreciation schedule</h3>
-        <p class="small">Every year from ${y0} until the property is fully depreciated (${yrs[yrs.length - 1].yr}). Both columns add up to the same ${money(depAll)}: the study moves deductions earlier. The cumulative difference peaks early, then falls back to zero as the shorter-life property runs out and the building deductions without the study catch up.</p>
+        <p class="small">Every year from ${y0} until the property is fully depreciated (${yrs[yrs.length - 1].yr}).${lookBackBA ? ` Years before ${d.Y} show the depreciation actually claimed${d.byBasis.some(x => x.entered === 0) ? " (none)" : ""}; everything the reclassified schedule allowed through ${d.Y - 1} that was not claimed is taken in ${d.Y} through the §481(a) adjustment.` : ""} ${Math.abs(yrs.reduce((t, y) => t + y.diff, 0)) < 1 ? `Both columns add up to the same ${money(depAll)}: the study moves deductions earlier.` : `With the study the full ${money(depAll)} is recovered; without it, the ${money(yrs.reduce((t, y) => t + y.diff, 0))} never claimed for earlier years stays unrecovered unless corrected.`} The cumulative difference peaks early, then falls back to zero as the shorter-life property runs out and the building deductions without the study catch up.</p>
         <table class="sm ba-full"><thead><tr><th>Year</th><th>Tax year</th><th class="n">Without study</th><th class="n">With study</th><th class="n">Difference</th><th class="n">Cumulative difference</th></tr></thead><tbody>
           ${yrs.map((y, k) => `<tr${y.yr === d.Y && d.years.length > 1 ? ' class="hl"' : ""}><td>${k + 1}</td><td>${y.yr}${y.yr === d.Y && d.years.length > 1 ? " (year of change)" : ""}</td><td class="n">${money(y.before)}</td><td class="n">${money(y.after)}</td><td class="n">${money(y.diff)}</td><td class="n">${money(y.cum)}</td></tr>`).join("")}
           <tr class="tot"><td></td><td>Total</td><td class="n">${money(yrs.reduce((t, y) => t + y.before, 0))}</td><td class="n">${money(yrs.reduce((t, y) => t + y.after, 0))}</td><td class="n">${money(yrs.reduce((t, y) => t + y.diff, 0))}</td><td></td></tr></tbody></table>` : ""}
@@ -4168,7 +4177,7 @@
 
       const ucd = `<table class="sm"><thead><tr><th>CSI</th><th>Description</th><th>Type</th><th class="n">Qty</th><th>Unit</th><th class="n">Unit cost</th><th class="n">Total</th><th class="n">Adj.</th><th class="n">Direct</th><th class="n">Indirect</th><th class="n">Total</th></tr></thead><tbody>
         ${[5, 7, 15, 0].map(l => { const rows = mergeLines(r.lines.filter(x => x.life === l)); if (!rows.length) return "";
-          return `<tr class="grp"><td colspan="11">${l ? l + "-year property" : "Building"}</td></tr>` + rows.map(x => `<tr><td>${E(x.csi || "")}</td><td>${E(x.name)}</td><td>${x.type === "Remainder" ? "" : x.type}</td>
+          return `<tr class="grp"><td colspan="11">${l ? l + "-year property" : "Building"}</td></tr>` + rows.map(x => `<tr><td>${E(x.csi || "")}</td><td>${E(csiDesc(x))}</td><td>${x.type === "Remainder" ? "" : x.type}</td>
             <td class="n">${x.qty != null ? (+(+x.qty).toFixed(2)).toLocaleString() : ""}</td><td>${E(x.unit || "")}</td><td class="n">${x.unitCost != null ? c2(x.unitCost) : ""}</td>
             <td class="n">${x.type === "Actual" || x.type === "Remainder" ? "" : c2(x.total)}</td><td class="n">${x.type === "Actual" || x.type === "Remainder" ? "" : x.adj.toFixed(3)}</td>
             <td class="n">${c2(x.direct)}</td><td class="n">${c2(x.indirect)}</td><td class="n">${c2(x.tot)}</td></tr>`).join("")
